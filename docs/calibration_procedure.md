@@ -84,21 +84,21 @@ The classroom is divided into four spatial quadrants:
 
 ---
 
-## 3. LDR Illumination Threshold Calibration
+## 3. Camera-Based Illumination Threshold Calibration
 
-The ambient light sensor (LDR) reads analog values via the ESP32 ADC (0 to 4095; lower values indicate darker environments).
+Scene brightness is measured directly from the OV4689 camera feed (`cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).mean()`, range `0–255`), removing the need for a separate external LDR circuit.
 
 ### Calibration Steps:
-1. Measure the raw ADC reading during **Normal Daytime Lighting** (classroom fluorescent lights ON + natural daylight):
-   - Typical ADC reading: `2200 – 3400`.
-2. Measure the raw ADC reading during **Dim / Evening Conditions** (overcast day or lights OFF):
-   - Typical ADC reading: `600 – 1300`.
-3. Set `LDR_DIM_THRESHOLD` in `src/esp32/include/config.h` to the midpoint between dim and normal conditions:
-   ```cpp
-   // Typical calibrated threshold:
-   #define LDR_DIM_THRESHOLD  1500  // Values below 1500 activate white LED illumination
+1. Observe the **Camera Luma** readout in the web dashboard during **Normal Daytime Lighting** (classroom fluorescent lights ON + natural daylight).
+2. Observe the **Camera Luma** readout during **Dim / Evening Conditions** (lights OFF or overcast).
+3. Adjust the thresholds in `src/pi/config.py`:
+   ```python
+   AUTO_ILLUMINATION_ENABLED = True
+   BRIGHTNESS_DIM_THRESHOLD  = 55.0   # Mean luma (0-255) below which LIGHT_ON triggers
+   BRIGHTNESS_HYSTERESIS     = 15.0   # Dead-band preventing on/off oscillation
+   BRIGHTNESS_MIN_HOLD_S     = 10.0   # Minimum seconds between automatic toggles
    ```
-4. **Verification:** Cover the LDR with a finger or darken the room. Verify that the custom LED illumination array activates instantly and turns off when normal lighting resumes.
+4. **Verification:** Darken the room or cover the lens briefly. Verify that the Pi sends `LIGHT_ON` and the ESP32 activates GPIO 25 (`IRLZ44N` MOSFET + 5V COB LED bar), then turns OFF (`LIGHT_OFF`) after ambient lighting returns.
 
 ---
 
@@ -189,7 +189,7 @@ v4l2-ctl -d /dev/video0 -c gamma=300
 | **3** | Serial communication link | ESP32 reports `{"type":"state","value":"idle"}` to Pi over USB serial | [ ] |
 | **4** | Camera & exposure check | OV4689 active at `/dev/video0`; exposure tuned for indoor classroom lux | [ ] |
 | **5** | Web dashboard connectivity | Browser loads `http://<pi-ip>:8080`, live MJPEG stream is active | [ ] |
-| **6** | LDR illumination trigger | Dimming room switches LED array ON; ADC reading drops below threshold | [ ] |
+| **6** | Auto illumination trigger | Dimming room drops camera luma below threshold; Pi sends `LIGHT_ON` and LED array activates | [ ] |
 | **7** | Continuous sweep mode | Turret smoothly sweeps between $0^\circ$ and $180^\circ$ pan | [ ] |
 | **8** | Zone mode step & dwell | Turret cycles through Q1 $\to$ Q2 $\to$ Q3 $\to$ Q4, dwelling 800ms at each | [ ] |
 | **9** | Real-time detection accuracy | Seated test students in Q1–Q4 detected with bounding boxes and HUD count | [ ] |

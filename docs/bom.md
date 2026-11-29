@@ -18,12 +18,11 @@
 | **3** | Vision Sensor | **OmniVision OV4689 4MP USB Camera Module**<br>• 1/3" Back-Side Illuminated (BSI) sensor<br>• Driverless UVC compliance via USB Type-C/A<br>• Board footprint ~2×2 cm, ~3 cm tall<br>• Requires lightweight **soft data Type-C cable** for pan/tilt sweep | 1 | ₱1,150.00 | ₱1,150.00 | $20.50 | Huang Li Electronics / Online Importer | **In Hand & Active** |
 | **4** | Pan/Tilt Actuators | **Mini ABS Pan/Tilt Bracket Kit with MG90S Servos**<br>• Fits 28×28 mm cameras (OV4689 board fits)<br>• Dual-axis bracket with MG90S metal-gear servos | 1 set | ₱1,000.00 | ₱1,000.00 | $17.86 | Electronics Distributor / Online | **In Hand** |
 | **5** | Display Module | **LCD2004 I2C Character LCD (20×4, Blue Backlight)**<br>• 20 columns × 4 rows character LCD<br>• I2C interface (4 pins: VCC, GND, SDA, SCL) — **backpack leads glued, mid-span taped**<br>• Blue backlight, white text | 1 | ₱273.58 | ₱273.58 | $4.88 | Electronics Distributor / Online | **In Hand (Terminals Glued)** |
-| **6** | Ambient Sensor | **GL5528 Light Dependent Resistor (LDR)**<br>• 5mm Photoresistor + 10kΩ 1/4W pull-down resistor<br>• Inline-wired to ESP32 GPIO 34 (no perfboard) | 1 | ₱15.00 | ₱15.00 | $0.27 | Local Electronics Store | **In Hand** |
-| **7** | Illumination Module | **2W 5V USB COB LED Bar + IRLZ44N MOSFET Driver**<br>• 2W 5V USB COB LED bar (white) — 81.91 PHP<br>• IRLZ44N Logic-Level N-Channel MOSFET — 99.88 PHP<br>• Electrolytic cap (100–1000µF) + 100Ω & 10kΩ resistors (inline taped/glued, no perfboard) | 1 set | ₱236.79 | ₱236.79 | $4.23 | Electronics Distributor / Online | **Procurement — Phase 2** |
-| **8** | Wall Power Supply | **External 5V Wall Power Adapter + Soft Power Cable Path**<br>• Existing **45W USB-C wall charger** (or ≥5V 3A wall adapter)<br>• Feeds Pi 3B Micro-USB (via USB-C→Micro-USB 5.1kΩ CC adapter / 5V tap) & inline taped 5V/GND servo+LED bus<br>• Enters enclosure through repurposed `15×10 mm` pass-through slot | 1 | ₱0.00 | ₱0.00 | $0.00 | On Hand (45W PSU); cable itemized in Item 11 | **Wall PSU On Hand** |
-| **9** | Retired Battery System | ~~**18650 Cell + Charge/Boost Power Modules + Rocker Switch**~~<br>• **RETIRED:** Dropped due to cell retention failure, 2.4A boost ceiling brownout risk, and 12h+ daily school-day duty cycle<br>• Previous switch cutout repurposed as wall power cable pass-through; old charger hole removed | — | *(₱414.56 sunk)* | — | — | Retired from active build | **Retired / Removed** |
-| **10** | Mechanical Enclosure | **Weather-Resistant Ceiling Junction Box**<br>• Fixed to ceiling; camera moves externally on pan/tilt head<br>• ABS junction enclosure (approx. 174×174×73 mm, inner 160×160×63 mm)<br>• Single `15×10 mm` pass-through slot (ex-switch hole) for wall power cable; unused USB-C charger slot omitted<br>• ~~Perfboards~~ **omitted** — ESP32 & LCD leads glued, wire-to-wire splices taped | 1 | ₱572.76 | ₱572.76 | $10.23 | Hardware Supply / Online | **Procurement — Phase 2** |
-| **11** | Interconnects & Soft Cables | **Soft Type-C Cables, Harness Tape & Fasteners**<br>• **1× Soft flexible data-carrying USB-C cable** (OV4689 camera → Pi USB-A; thin/lightweight so MG90S servos don't stall)<br>• **1× Soft high-current USB-C power cable** (+ USB-C→Micro-USB 5.1kΩ adapter or 5V breakout for Pi 3B)<br>• Short Micro-USB sync cable (Pi ↔ ESP32), Dupont leads, hot glue (terminals) + electrical tape (serviceable mid-span splices) | 1 set | ₱280.00 | ₱280.00 | $5.00 | Shopee / Hardware Supply | **To Acquire (Soft Cables)** |
+| **6** | Illumination Module | **2W 5V USB COB LED Bar + IRLZ44N MOSFET Driver**<br>• 2W 5V USB COB LED bar (white) — 81.91 PHP<br>• IRLZ44N Logic-Level N-Channel MOSFET — 99.88 PHP<br>• Electrolytic cap (100–1000µF) + 100Ω & 10kΩ resistors (inline taped/glued, no perfboard; triggered via Pi camera brightness) | 1 set | ₱236.79 | ₱236.79 | $4.23 | Electronics Distributor / Online | **Procurement — Phase 2** |
+| **7** | Wall Power Supply | **External 5V Wall Power Adapter + Soft Power Cable Path**<br>• Existing **45W USB-C wall charger** (or ≥5V 3A wall adapter)<br>• Feeds Pi 3B Micro-USB (via USB-C→Micro-USB 5.1kΩ CC adapter / 5V tap) & inline taped 5V/GND servo+LED bus<br>• Enters enclosure through repurposed `15×10 mm` pass-through slot | 1 | ₱0.00 | ₱0.00 | $0.00 | On Hand (45W PSU); cable itemized in Item 10 | **Wall PSU On Hand** |
+| **8** | Retired Power & Sensor Parts | ~~**18650 Cell + Charge/Boost Power Modules + Rocker Switch / GL5528 LDR**~~<br>• **RETIRED:** 18650/boost dropped due to cell retention failure, 2.4A boost ceiling brownout risk, and 12h+ daily duty cycle; GL5528 LDR removed because the OV4689 camera already measures scene brightness directly<br>• Previous switch cutout repurposed as wall power cable pass-through; old charger hole removed | — | *(₱429.56 sunk)* | — | — | Retired from active build | **Retired / Removed** |
+| **9** | Mechanical Enclosure | **Weather-Resistant Ceiling Junction Box**<br>• Fixed to ceiling; camera moves externally on pan/tilt head<br>• ABS junction enclosure (approx. 174×174×73 mm, inner 160×160×63 mm)<br>• Single `15×10 mm` pass-through slot (ex-switch hole) for wall power cable; unused USB-C charger slot omitted<br>• ~~Perfboards~~ **omitted** — ESP32 & LCD leads glued, wire-to-wire splices taped | 1 | ₱572.76 | ₱572.76 | $10.23 | Hardware Supply / Online | **Procurement — Phase 2** |
+| **10** | Interconnects & Soft Cables | **Soft Type-C Cables, Harness Tape & Fasteners**<br>• **1× Soft flexible data-carrying USB-C cable** (OV4689 camera → Pi USB-A; thin/lightweight so MG90S servos don't stall)<br>• **1× Soft high-current USB-C power cable** (+ USB-C→Micro-USB 5.1kΩ adapter or 5V breakout for Pi 3B)<br>• Short Micro-USB sync cable (Pi ↔ ESP32), Dupont leads, hot glue (terminals) + electrical tape (serviceable mid-span splices) | 1 set | ₱280.00 | ₱280.00 | $5.00 | Shopee / Hardware Supply | **To Acquire (Soft Cables)** |
 
 ---
 
@@ -31,9 +30,9 @@
 
 | Summary Category | Amount (PHP) | Amount (USD) |
 |---|:---:|:---:|
-| **Active Hardware In Hand (Pi 3B, ESP32, Camera, LDR, Bracket Kit + Servos, LCD2004, Wall PSU)** | ₱4,028.58 | $71.94 |
+| **Active Hardware In Hand (Pi 3B, ESP32, Camera, Bracket Kit + Servos, LCD2004, Wall PSU)** | ₱4,013.58 | $71.67 |
 | **Remaining Active Purchases (Soft Data + Power Type-C Cables, Illumination, Enclosure)** | ₱1,089.55 | $19.46 |
-| **Total Active Build Cost (excl. retired battery/perfboard parts)** | **~₱5,118.13** | **~$91.40** |
+| **Total Active Build Cost (excl. retired battery/perfboard/LDR parts)** | **~₱5,103.13** | **~$91.13** |
 
 ---
 
@@ -78,7 +77,7 @@ For electronics specifically, **Makerlab Electronics** and **e-Gizmo** are PH sh
 1. **Raspberry Pi 3B vs. Alternative SBCs:**
    - Provides native quad-core 64-bit ARM CPU capability with mature Linux drivers, official `ai-edge-litert` wheel compatibility, and onboard Wi-Fi without requiring external wireless USB dongles.
 2. **ESP32 Microcontroller vs. Direct Pi GPIO Control:**
-   - Offloads real-time PWM servo pulse generation and high-frequency ADC sampling from the Pi CPU.
+   - Offloads real-time PWM servo pulse generation and MOSFET illumination switching from the Pi CPU.
    - Shields the Pi from servo back-EMF spikes and allows independent system failsafe operations.
 3. **OV4689 BSI USB Camera vs. Standard Pi Camera v2:**
    - The OmniVision OV4689 sensor utilizes Back-Side Illumination (BSI) architecture, providing superior quantum efficiency and lower read noise under dim fluorescent classroom lighting.

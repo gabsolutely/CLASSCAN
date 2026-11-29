@@ -32,16 +32,16 @@ The system combines heavy computational tasks (neural network inference, HTTP MJ
 
 ### Decision
 Adopt a decoupled, dual-tier architecture mirroring industrial robotics:
-- **Raspberry Pi 3B ("The Brain"):** Dedicated high-level computing, computer vision, networking, and decision logic.
-- **ESP32 Microcontroller ("The Hands"):** Dedicated deterministic physical I/O, PWM actuation, ADC sampling, and local display management.
+- **Raspberry Pi 3B ("The Brain"):** Dedicated high-level computing, computer vision, frame-brightness sensing, networking, and decision logic.
+- **ESP32 Microcontroller ("The Hands"):** Dedicated deterministic physical I/O, PWM actuation, illumination MOSFET switching, and local display management.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                   RASPBERRY PI 3B (BRAIN)                  │
 │                                                             │
 │  [OV4689 UVC] ──► [ChangeTrigger] ──► [TFLite Detector]    │
-│                           │                    │            │
-│                   [ZoneReconciler] ◄───────────┘            │
+│       │                   │                    │            │
+│       └─► [Luma Monitor]  [ZoneReconciler] ◄───┘            │
 │                           │                                 │
 │                   [DashboardServer] (Wi-Fi 802.11n)         │
 └───────────────────────────┬─────────────────────────────────┘
@@ -50,7 +50,7 @@ Adopt a decoupled, dual-tier architecture mirroring industrial robotics:
 │                     ESP32 DEVKIT (HANDS)                    │
 │                                                             │
 │   ├── [ServoController] ──► Pan/Tilt Servos (PWM)           │
-│   ├── [LdrIllumination] ──► LDR (ADC) + White LEDs (MOSFET)│
+│   ├── [Illumination]    ──► White LEDs (IRLZ44N MOSFET)     │
 │   └── [LcdDisplay]     ──► Local Count Display (LCD2004 I2C 20×4)  │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -61,7 +61,7 @@ Adopt a decoupled, dual-tier architecture mirroring industrial robotics:
 2. **Electrical Isolation & Back-EMF Protection:**
    - Servos can draw peak stall currents exceeding 800 mA, introducing voltage dips and inductive flyback spikes. Isolating servo power and control to the ESP32 tier protects the Pi's sensitive SoC from brownouts.
 3. **Autonomous Failsafe Capability:**
-   - The ESP32 firmware operates autonomously in a state-machine loop. If the Pi 3B reboots, drops off Wi-Fi, or crashes, the ESP32 continues sweeping the room, controlling scene illumination, and holding the last valid headcount on the LCD display.
+   - The ESP32 firmware operates autonomously in a state-machine loop. If the Pi 3B reboots, drops off Wi-Fi, or crashes, the ESP32 continues sweeping the room and holding the last valid headcount on the LCD display.
 4. **Security by Isolation:**
    - The ESP32's onboard Wi-Fi radio is intentionally left uninitialized. Physical actuators cannot be addressed directly over the network; all physical commands must pass through the Pi's authenticated serial bridge.
 
@@ -195,21 +195,21 @@ Divide the classroom space into **four macro quadrants (Q1–Q4)** and enforce s
 
 ---
 
-## ADR-06: Custom Visible LED Illumination + LDR vs. Off-The-Shelf IR Units
+## ADR-06: Custom Visible LED Illumination (Camera-Triggered) vs. Off-The-Shelf IR Units
 
 ### Context
-Low-light and evening classroom conditions degrade camera signal-to-noise ratio, leading to edge blur and dropped detections.
+Low-light and evening classroom conditions degrade camera signal-to-noise ratio, leading to edge blur and dropped detections. Because the OV4689 camera already measures scene luminance continuously, an external analog LDR circuit is redundant.
 
 ### Decision
-Implement a custom visible-spectrum LED array controlled via an analog Light Dependent Resistor (LDR) and ESP32 ADC, rather than an active Infrared (IR) night-vision illuminator.
+Implement a custom visible-spectrum LED array switched by an IRLZ44N MOSFET on ESP32 GPIO 25, controlled via Pi camera-brightness commands (`LIGHT_ON` / `LIGHT_OFF`), rather than an external LDR or an active Infrared (IR) night-vision illuminator.
 
 ### Rationale & Trade-offs
 1. **No IR-Cut Filter Mechanical Switching:**
    - Standard CMOS sensors require an electro-mechanical IR-Cut switch to transition between daytime color and nighttime IR monochrome modes. Inexpensive IR modules introduce mechanical failure points and chromatic aberration.
 2. **Natural Visual Stream for Dashboard:**
    - Visible auxiliary lighting preserves natural color and contrast on the live MJPEG dashboard stream viewed by instructors or administrators.
-3. **Closed-Loop Thresholding:**
-   - The ESP32 continuously polls the LDR on ADC channel 34. Hysteresis thresholding prevents rapid oscillation near the ambient light boundary.
+3. **Closed-Loop Camera Brightness Thresholding:**
+   - The Pi computes mean grayscale frame luminance from the live OV4689 feed and applies hysteresis plus a minimum hold interval before toggling GPIO 25 over serial, eliminating the extra LDR sensor and analog wiring while preventing rapid oscillation.
 
 ---
 

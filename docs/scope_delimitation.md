@@ -26,9 +26,9 @@ The system is designed and verified to perform the following core operations:
    - Suppresses unnecessary inference runs during periods of room stagnation, preserving CPU headroom and avoiding thermal throttling on edge hardware.
 
 3. **Dual-Tier Hardware Architecture (Pi 3B + ESP32):**
-   - **Pi 3B (Brain):** Video capture via UVC, frame differencing, TFLite inference, zone reconciliation, dashboard web server, and serial command bridging.
-   - **ESP32 (Hands):** Real-time pan/tilt servo PWM control, analog ambient light monitoring via LDR, driving custom LED illumination, and refreshing the local LCD2004 I2C headcount display.
-   - **Autonomous Failsafe:** The ESP32 maintains room sweeping, lighting regulation, and local LCD count display independently if the Pi 3B or local Wi-Fi connection is disrupted.
+   - **Pi 3B (Brain):** Video capture via UVC, frame differencing, camera luminance monitoring, TFLite inference, zone reconciliation, dashboard web server, and serial command bridging.
+   - **ESP32 (Hands):** Real-time pan/tilt servo PWM control, driving custom LED illumination on Pi command, and refreshing the local LCD2004 I2C headcount display.
+   - **Autonomous Failsafe:** The ESP32 maintains room sweeping and local LCD count display independently if the Pi 3B or local Wi-Fi connection is disrupted.
 
 4. **Macro-Quadrant Spatial Zoning & Self-Consistency Checking:**
    - Divides the room into four macro quadrants (**Q1–Q4**) via calibrated pan/tilt angles.
@@ -41,8 +41,8 @@ The system is designed and verified to perform the following core operations:
    - Accepts mode-switch (`MODE_SWEEP`, `MODE_ZONE`) and targeted quadrant inspection commands from authorized client browsers.
 
 6. **Automated Scene Illumination:**
-   - Continuously samples ambient classroom illumination via an analog Light Dependent Resistor (LDR).
-   - Activates a dedicated custom white LED illumination module when ambient light drops below a calibrated threshold (`LDR_DIM_THRESHOLD`), ensuring consistent detection accuracy during overcast or evening sessions.
+   - Continuously monitors ambient classroom illumination from the OV4689 camera's mean frame luminance on the Pi 3B.
+   - Activates a dedicated custom white LED illumination module (ESP32 GPIO 25 → IRLZ44N MOSFET) via `LIGHT_ON`/`LIGHT_OFF` serial commands when frame brightness drops below `BRIGHTNESS_DIM_THRESHOLD`, ensuring consistent detection accuracy during overcast or evening sessions.
 
 7. **Tethered 5V Wall Power Supply:**
    - Operates continuously across 12+ hour daily classroom schedules via an external 5V wall adapter (≥3A) routed into the enclosure through a `15×10 mm` pass-through slot using a soft high-current USB power cable, eliminating battery retention failures, boost current limits, and recharging downtime.

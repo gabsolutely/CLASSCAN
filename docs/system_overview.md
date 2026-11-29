@@ -23,10 +23,10 @@ OV4689 camera → Pi 3B TFLite inference (density ensemble) → headcount
 |---|---|
 | Raspberry Pi 3B (1 GB RAM) | Main compute; runs OS, detection, dashboard server |
 | OV4689 4MP BSI USB camera | UVC driver; active at `/dev/video0`; MJPG up to 2688×1520@30fps |
-| ESP32 DevKit | Co-processor; serial JSON protocol; GPIO for servos, LDR, LCD2004 display (I2C, PCF8574) |
+| ESP32 DevKit | Co-processor; serial JSON protocol; GPIO for servos, LED MOSFET driver, LCD2004 display (I2C, PCF8574) |
 | MG90S servos ×2 | Pan (MG90S 360° continuous, GPIO 14) + Tilt (MG90S 180° positional, GPIO 13) |
 | **LCD2004** (I2C 20×4) | Shows live headcount & zone status (PCF8574 backpack; GPIO 21 SDA / GPIO 22 SCL; addr 0x27) |
-| LDR + MOSFET + LEDs | Auto illumination: inline wired/glued at ESP32 terminals (no perfboard) |
+| MOSFET + LEDs | Auto illumination (camera-brightness triggered via Pi): inline wired/glued at ESP32 GPIO 25 (no perfboard) |
 | **Power & Cabling** | Tethered 5V wall PSU (≥3A) via soft USB-C power cable (+ Micro-USB 5.1kΩ adapter/tap) through `15×10 mm` pass-through slot; soft data Type-C camera cable; two-part glued-terminal / taped-splice harness |
 | Pi acrylic case + active fan | Thermal management; ~36°C operating temp |
 
@@ -48,7 +48,7 @@ CLASSCAN/
 │   │   │   └── zone_reconciler.py
 │   │   ├── comms/
 │   │   │   ├── dashboard_server.py ← HTTP server: static assets, /status, /stream, /command
-│   │   │   └── serial_bridge.py    ← JSON serial protocol to ESP32; handles ldr messages
+│   │   │   └── serial_bridge.py    ← JSON serial protocol to ESP32; handles state, zone_ready, light messages
 │   │   └── setup/
 │   │       ├── startup.py                   ← Boot self-test sequence (camera, model, serial checks)
 │   │       ├── direct_connect.sh            ← Configure eth0 static IP for direct cable connection
@@ -61,7 +61,7 @@ CLASSCAN/
 │   │   ├── styles.css
 │   │   └── app.js               ← Polling client, command send, zone display
 │   └── esp32/
-│       ├── src/main.cpp         ← Firmware: serial rx, servo control, LCD2004 display (I2C), LDR
+│       ├── src/main.cpp         ← Firmware: serial rx, servo control, LCD2004 display (I2C), LED driver
 │       └── include/config.h     ← GPIO pins, timing constants
 ├── models/
 │   ├── classcan_density_round4_ep8.tflite    ← Ensemble component 1 (weight 0.6)
@@ -196,6 +196,7 @@ Newline-delimited JSON over USB serial at 115200 baud.
 ```json
 {"type": "count",   "value": 12}
 {"type": "command", "value": "MODE_SWEEP"}
+{"type": "command", "value": "LIGHT_ON"}
 {"type": "servo",   "pan": 155, "tilt": 90, "duration_ms": 700}
 {"type": "servo",   "pan_angle": 90, "tilt_angle": 30, "speed": 155}
 ```
@@ -204,12 +205,12 @@ Newline-delimited JSON over USB serial at 115200 baud.
 ```json
 {"type": "state", "value": "idle"}
 {"type": "state", "value": "moving"}
-{"type": "ldr",   "value": 1342, "illumination": true}
+{"type": "light", "illumination": true}
 ```
 
-`SerialBridge` in `serial_bridge.py` runs a daemon reader thread to keep `_state`, `_illumination`, and `_ldr_value` updated. Accessors: `get_state()`, `get_illumination()`, `get_ldr_value()`. If the serial port is unavailable (bench-testing), it silently enters simulated serial mode (all sends are no-ops, state stays `"idle"`).
+`SerialBridge` in `serial_bridge.py` runs a daemon reader thread to keep `_state` and `_illumination` updated. Accessors/senders: `get_state()`, `get_illumination()`, `send_light(on)`. If the serial port is unavailable (bench-testing), it silently enters simulated serial mode (all sends are no-ops, state stays `"idle"`).
 
-The `ldr` message fires on every illumination state change, plus as a heartbeat every 5 s (`ILLUMINATION_REPORT_INTERVAL_MS` in `config.h`). The Pi main loop surfaces both values in the dashboard watchdog status.
+Camera frame luminance is measured on the Pi (`main.py`), which sends `LIGHT_ON` / `LIGHT_OFF` commands when brightness crosses `BRIGHTNESS_DIM_THRESHOLD` (with hysteresis and hold time). The ESP32 echoes `{"type": "light", "illumination": ...}` back to confirm state, and the Pi surfaces brightness and illumination status in the dashboard watchdog.
 
 ---
 

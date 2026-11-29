@@ -46,8 +46,8 @@ Rather than running continuous live-stream inference (which saturates and therma
 ### 1.4 Dual-Tier Industrial-Architecture Design for a Capstone
 
 The explicit separation of concerns between:
-- **Pi 3B (Brain):** inference, networking, logic
-- **ESP32 (Hands):** PWM servo control, LDR ADC, LCD2004 I2C display, autonomous failsafe
+- **Pi 3B (Brain):** inference, frame brightness sensing, networking, logic
+- **ESP32 (Hands):** PWM servo control, MOSFET LED switching, LCD2004 I2C display, autonomous failsafe
 
 ...mirrors standard industrial robotics and automation design (IEC 61131-style controller separation). Applying this architectural pattern to an embedded classroom occupancy device within a constrained hardware budget (~₱4,000–₱5,000 BOM) provides industrial-grade resilience rarely found in low-cost institutional monitoring systems.
 
