@@ -13,7 +13,7 @@ from hardware_verify import (
     Esp32HardwareInterface,
     verify_lcd_display,
     verify_pan_tilt_servos,
-    verify_ldr_illumination,
+    verify_illumination,
 )
 
 
@@ -37,6 +37,12 @@ def test_esp32_interface_mock_mode():
     # Test raw servo speeds
     assert hw.set_servo_speed(pan=155, tilt=90, duration_ms=500) is True
 
+    # Test auxiliary LED illumination commands
+    assert hw.set_light(True) is True
+    assert hw.last_illum is True
+    assert hw.set_light(False) is True
+    assert hw.last_illum is False
+
     # Test servo angle move
     assert hw.set_servo_angle(pan_angle=45, tilt_angle=30, speed=155) is True
 
@@ -49,6 +55,6 @@ def test_hardware_verify_routines_mock():
     # All three routine functions should succeed without exceptions
     assert verify_lcd_display(hw) is True
     assert verify_pan_tilt_servos(hw) is True
-    assert verify_ldr_illumination(hw) is True
+    assert verify_illumination(hw) is True
 
     hw.close()
