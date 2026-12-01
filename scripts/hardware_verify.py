@@ -6,7 +6,7 @@ Dedicated bench-test and field-commissioning tool for newly acquired
 Phase 2 materials:
   1. LCD2004 Display Module (20×4 Character LCD, PCF8574 I2C Backpack)
   2. Pan/Tilt Dual-Axis Bracket Kit (TowerPro MG90S Metal-Gear Servos)
-  3. LDR Ambient Light Sensor & Auxiliary LED Illumination Driver
+  3. Auxiliary LED Illumination Driver (IRLZ44N MOSFET on GPIO 25)
 
 This script communicates directly with the ESP32 firmware over USB-Serial
 using the standard newline-delimited JSON protocol. It runs on both the
@@ -22,8 +22,8 @@ Usage:
     # Test the Pan/Tilt bracket kit & servos only (pan, tilt, quadrants):
     python scripts/hardware_verify.py --test-servos
 
-    # Continuous live monitor of ambient LDR sensor & illumination state:
-    python scripts/hardware_verify.py --read-ldr
+    # Test the auxiliary LED illumination MOSFET driver (GPIO 25):
+    python scripts/hardware_verify.py --test-light
 
     # Interactive manual turret & display control prompt:
     python scripts/hardware_verify.py --interactive
@@ -96,7 +96,6 @@ class Esp32HardwareInterface:
         self.mock = mock
         self._ser = None
         self.last_state = "idle"
-        self.last_ldr = None
         self.last_illum = False
 
         if not self.mock and SERIAL_AVAILABLE:
@@ -153,10 +152,9 @@ class Esp32HardwareInterface:
                     if msg_type == "state":
                         self.last_state = data.get("value", self.last_state)
                         print(f"  [ESP32 Status] Turret State: {self.last_state.upper()}")
-                    elif msg_type == "ldr":
-                        self.last_ldr = data.get("value")
+                    elif msg_type == "light":
                         self.last_illum = bool(data.get("illumination", False))
-                        print(f"  [ESP32 Sensor] LDR ADC: {self.last_ldr} | Illumination: {'ON' if self.last_illum else 'OFF'}")
+                        print(f"  [ESP32 Light] Illumination: {'ON' if self.last_illum else 'OFF'}")
                 except json.JSONDecodeError:
                     # Ignore non-JSON bootloader debug lines
                     pass
@@ -171,6 +169,11 @@ class Esp32HardwareInterface:
     def send_command(self, cmd: str) -> bool:
         """Send a system command string."""
         return self.send_raw({"type": "command", "value": cmd})
+
+    def set_light(self, on: bool) -> bool:
+        """Turn auxiliary LED illumination ON or OFF via ESP32 GPIO 25."""
+        self.last_illum = bool(on)
+        return self.send_command("LIGHT_ON" if on else "LIGHT_OFF")
 
     def move_to_zone(self, zone_name: str) -> bool:
         """Move pan/tilt turret to a specific quadrant (e.g. 'Q1', 'Q2', 'Q3', 'Q4')."""
@@ -301,32 +304,23 @@ def verify_pan_tilt_servos(hw: Esp32HardwareInterface) -> bool:
     return True
 
 
-def verify_ldr_illumination(hw: Esp32HardwareInterface) -> bool:
-    """Test LDR ambient light sensor and IRLZ44N illumination driver."""
+def verify_illumination(hw: Esp32HardwareInterface) -> bool:
+    """Test auxiliary LED illumination MOSFET driver (GPIO 25 via LIGHT_ON/LIGHT_OFF)."""
     print("\n" + "=" * 60)
-    print("  TEST 3: Ambient LDR & Auxiliary LED Illumination Driver")
+    print("  TEST 3: Auxiliary LED Illumination Driver (GPIO 25 MOSFET)")
     print("=" * 60)
-    print("Sampling ambient light ADC reading (0-4095; lower = darker)...")
+    print("Toggling LED strip ON -> OFF via serial command...")
 
-    # Read sensor values over 2 seconds
-    samples = []
-    t_end = time.time() + 2.0
-    while time.time() < t_end:
-        hw.read_responses(max_seconds=0.5)
-        if hw.last_ldr is not None:
-            samples.append(hw.last_ldr)
-        time.sleep(0.3)
+    print("  --> Sending LIGHT_ON...")
+    hw.set_light(True)
+    hw.read_responses(max_seconds=0.5)
+    time.sleep(0.5)
 
-    if samples:
-        avg_ldr = sum(samples) / len(samples)
-        print(f"\n  Average LDR Reading : {avg_ldr:.1f} / 4095 counts")
-        print(f"  Illumination State  : {'ACTIVE (Dark)' if hw.last_illum else 'OFF (Adequate Light)'}")
-        print("  Threshold Baseline  : 1500 +/- 75 hysteresis (from config.h)")
-        print("\n[OK] LDR telemetry received successfully.")
-    else:
-        print("  [!] Notice: No periodic LDR packet received within window.")
-        print("      (Verify PIN_LDR GPIO 34 wiring and 10k pull-down resistor).")
+    print("  --> Sending LIGHT_OFF...")
+    hw.set_light(False)
+    hw.read_responses(max_seconds=0.5)
 
+    print("\n[OK] Illumination MOSFET command sequence complete.")
     return True
 
 
@@ -342,7 +336,7 @@ def run_interactive_mode(hw: Esp32HardwareInterface):
     print("  c          : Center servos & zero angle references (SET_CENTER)")
     print("  h          : Halt / Emergency Stop all servos (STOP_SERVOS)")
     print("  d <number> : Display specific headcount on LCD2004 (e.g. 'd 24')")
-    print("  l          : Poll LDR ambient lux & illumination state")
+    print("  l          : Toggle auxiliary LED illumination ON/OFF (GPIO 25)")
     print("  q          : Exit interactive shell\n")
 
     while True:
@@ -390,8 +384,10 @@ def run_interactive_mode(hw: Esp32HardwareInterface):
                 else:
                     print("Usage: d <number>   (e.g. 'd 15')")
             elif action == "l":
+                new_state = not hw.last_illum
+                hw.set_light(new_state)
                 hw.read_responses(max_seconds=0.5)
-                print(f"Current LDR: {hw.last_ldr} | Illumination: {hw.last_illum} | Turret: {hw.last_state}")
+                print(f"Illumination: {'ON' if hw.last_illum else 'OFF'} | Turret: {hw.last_state}")
             else:
                 print(f"Unknown command: '{cmd}'. Type 1-4, s, z, c, h, d <n>, l, or q.")
 
@@ -416,20 +412,20 @@ def main():
     parser.add_argument("--mock", action="store_true",
                         help="Run in simulation mode without physical serial connection")
     parser.add_argument("--all", action="store_true",
-                        help="Run full automated verification of LCD, Servos, and LDR")
+                        help="Run full automated verification of LCD, Servos, and Illumination")
     parser.add_argument("--test-lcd", action="store_true",
                         help="Run LCD2004 character display verification sequence")
     parser.add_argument("--test-servos", action="store_true",
                         help="Run Pan/Tilt bracket kit & MG90S servo motion sequence")
-    parser.add_argument("--read-ldr", action="store_true",
-                        help="Continuous monitor of LDR sensor & illumination state")
+    parser.add_argument("--test-light", action="store_true",
+                        help="Run LED illumination MOSFET driver verification sequence")
     parser.add_argument("--interactive", action="store_true",
                         help="Launch interactive terminal prompt for live hardware control")
 
     args = parser.parse_args()
 
     # If no specific mode flag was selected, default to --all automated smoke-test
-    run_all = args.all or (not (args.test_lcd or args.test_servos or args.read_ldr or args.interactive))
+    run_all = args.all or (not (args.test_lcd or args.test_servos or args.test_light or args.interactive))
 
     print("=" * 60)
     print("  CLASSCAN // Phase 2 Hardware Commissioning & Verification")
@@ -440,18 +436,13 @@ def main():
     try:
         if args.interactive:
             run_interactive_mode(hw)
-        elif args.read_ldr:
-            print("\nMonitoring LDR ambient light sensor (Press Ctrl+C to exit)...")
-            while True:
-                hw.read_responses(max_seconds=0.5)
-                time.sleep(0.3)
         else:
             if run_all or args.test_lcd:
                 verify_lcd_display(hw)
             if run_all or args.test_servos:
                 verify_pan_tilt_servos(hw)
-            if run_all:
-                verify_ldr_illumination(hw)
+            if run_all or args.test_light:
+                verify_illumination(hw)
 
             print("\n" + "=" * 60)
             print("  ALL HARDWARE VERIFICATION CHECKS COMPLETED")
