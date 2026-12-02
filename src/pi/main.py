@@ -236,6 +236,12 @@ def main():
     _wd_last_inference = time.time()  # updated after each successful inference cycle
     _wd_last_frame     = time.time()  # updated whenever a non-None frame is captured
 
+    # Camera-based illumination tracking (replaces removed ESP32 LDR)
+    frame_brightness       = None  # Latest mean grayscale pixel luminance (0-255)
+    _last_brightness_check = 0.0
+    _last_light_change     = 0.0
+    manual_light_override  = None  # None = Auto, True/False = Manual dashboard override
+
 
     print("-" * 60)
     print(f"[CLASSCAN] Dashboard live: http://{cfg.DASHBOARD_HOST}:{cfg.DASHBOARD_PORT}")
@@ -375,7 +381,8 @@ def main():
         target=_inference_worker, daemon=True, name="InferenceWorker")
     worker_thread.start()
 
-    motion_active_until   = 0.0
+    motion_active        = False
+    motion_active_until  = 0.0
     initial_infer_queued = False
     latest_density_map   = None  # last density map from AI worker, forwarded to dashboard
 
@@ -394,6 +401,25 @@ def main():
                 _last_frame_count = _new_frame_count
             if frame is not None:
                 _wd_last_frame = time.time()  # watchdog: mark camera healthy
+                # Camera-based ambient brightness check (throttled to 1 Hz)
+                _now_b = time.time()
+                if is_new_frame and (_now_b - _last_brightness_check >= 1.0):
+                    _last_brightness_check = _now_b
+                    frame_brightness = float(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).mean())
+                    if getattr(cfg, "AUTO_ILLUMINATION_ENABLED", True) and manual_light_override is None:
+                        _cur_light = serial_bridge.get_illumination()
+                        _thresh = getattr(cfg, "BRIGHTNESS_DIM_THRESHOLD", 55.0)
+                        _hyst = getattr(cfg, "BRIGHTNESS_HYSTERESIS", 15.0)
+                        _hold_s = getattr(cfg, "BRIGHTNESS_MIN_HOLD_S", 10.0)
+                        if (_now_b - _last_light_change) >= _hold_s:
+                            if not _cur_light and frame_brightness < (_thresh - _hyst / 2.0):
+                                serial_bridge.send_light(True)
+                                _last_light_change = _now_b
+                                print(f"[CLASSCAN][Light] Camera dim ({frame_brightness:.1f}/255) -> LIGHT_ON")
+                            elif _cur_light and frame_brightness > (_thresh + _hyst):
+                                serial_bridge.send_light(False)
+                                _last_light_change = _now_b
+                                print(f"[CLASSCAN][Light] Camera bright ({frame_brightness:.1f}/255) -> LIGHT_OFF")
             esp_state = serial_bridge.get_state()  # "idle" | "moving"
 
             # 3. FPS — measured from ThreadedCamera.frame_count delta over the
@@ -448,6 +474,7 @@ def main():
                             _pending_frame[0] = frame.copy()
                             _pending_zone_req[0] = None
                         _infer_trigger.set()
+            motion_active = (time.time() < motion_active_until) if cfg.MODE != "ZONE_CHECK" else False
 
             # 5. Read the most recently completed inference results (non-blocking)
             with _infer_lock:
@@ -511,7 +538,8 @@ def main():
                 "ai":           _wd_ai_ok,
                 "serial":       _wd_serial_ok,
                 "illumination": serial_bridge.get_illumination(),
-                "ldr":          serial_bridge.get_ldr_value(),
+                "brightness":   round(frame_brightness, 1) if frame_brightness is not None else None,
+                "light_mode":   "MANUAL" if manual_light_override is not None else "AUTO",
                 "alerts":       _wd_alerts,
             }
 
@@ -564,7 +592,16 @@ def main():
             cmd = dashboard.poll_command()
             if cmd: 
                 print(f"[CLASSCAN] Command received from dashboard: {cmd}")
-                serial_bridge.send_command(cmd)
+                if cmd == "LIGHT_ON":
+                    manual_light_override = True
+                    serial_bridge.send_light(True)
+                elif cmd == "LIGHT_OFF":
+                    manual_light_override = False
+                    serial_bridge.send_light(False)
+                elif cmd == "LIGHT_AUTO":
+                    manual_light_override = None
+                else:
+                    serial_bridge.send_command(cmd)
                 if cmd == "MODE_SWEEP":
                     cfg.MODE = "SWEEP"
                     serial_bridge.send_count(last_count)
