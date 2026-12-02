@@ -5,7 +5,7 @@
  *   - Pan Servo:  MG90S 360° Continuous-Rotation Servo (Speed/Direction commands)
  *   - Tilt Servo: MG90S  ,   80° Standard Positional Servo (Absolute Angle in degrees)
  *   - Display:    LCD2004 20×4 Character LCD with PCF8574 I2C Backpack (0x27 / 0x3F)
- *   - Sensor:     LDR Ambient Light Sensor (GL5528) + IRLZ44N LED Strip Driver
+ *   - Illumination: IRLZ44N LED Strip Driver (GPIO 25, controlled by Pi camera-brightness command)
  */
 
 #pragma once
@@ -14,10 +14,9 @@
 #define SERIAL_BAUD        115200
 
 // ── GPIO Pins ──────────────────────────────────────────────────────────
-#define PIN_LDR            34    // Analog input (ADC1_CH6) from GL5528 + 10k pull-down divider
 #define PIN_ILLUMINATION   25    // Digital output → IRLZ44N logic-level MOSFET gate (5V white LED strip, <=500mA draw)
-#define PIN_PAN            14    // PWM output → Pan Servo signal (MG90S 360° continuous)
-#define PIN_TILT           13    // PWM output → Tilt Servo signal (MG90S 180° positional)
+#define PIN_PAN            19    // PWM output → Pan Servo signal (MG90S 360° continuous)
+#define PIN_TILT           18    // PWM output → Tilt Servo signal (MG90S 180° positional)
 
 // ── LCD Display (LCD2004, I2C 20×4, PCF8574 backpack) ──────────────────────
 // Standard blue-backlight character LCD with soldered PCF8574 I2C backpack.
@@ -26,14 +25,6 @@
 #define PIN_LCD_SDA        21    // I2C Bus 1 SDA (Default ESP32 I2C SDA)
 #define PIN_LCD_SCL        22    // I2C Bus 1 SCL (Default ESP32 I2C SCL)
 #define LCD_I2C_ADDR     0x27   // PCF8574 default (0x3F for PCF8574A)
-
-// ── LDR Thresholds ─────────────────────────────────────────────────────
-// ADC reads 0–4095; lower = darker.
-#define LDR_DIM_THRESHOLD  1500  // Mid-point ambient threshold
-#define LDR_HYSTERESIS      75   // Dead-band on each side — prevents chattering
-
-// How often to send an illumination-state report to the Pi (ms).
-#define ILLUMINATION_REPORT_INTERVAL_MS  5000
 
 // ── Pan Servo (MG90S 360° Continuous Rotation) ──────────────────────────
 // Commands are speed/direction: 90 is neutral stop, >90 forward/CW, <90 reverse/CCW.
