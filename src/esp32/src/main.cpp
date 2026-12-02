@@ -3,18 +3,17 @@
  * main.cpp (PlatformIO / Arduino Framework)
  *
  * Responsibilities:
- *   - Read LDR and toggle illumination module (with hysteresis — see ldr_illumination.h)
+ *   - Drive auxiliary LED illumination module (IRLZ44N MOSFET on GPIO 25) via Pi commands
  *   - Drive pan servo (MG90S 360° continuous) and tilt servo (MG90S 180° positional)
  *   - Drive LCD2004 (I2C 20×4) with current headcount via lcd_display.h
  *   - Receive commands from Pi 3B over USB serial (JSON, newline-delimited)
- *   - Report state ("idle" | "moving") back over serial
- *   - Report illumination state changes + periodic LDR value over serial
+ *   - Report state ("idle" | "moving") and illumination state back over serial
  *
  * ── Inbound protocol (Pi → ESP32): ─────────────────────────────────────────
  *   {"type": "count",   "value": <int>}
  *   {"type": "command", "value": "<cmd>"}
  *       Commands: MODE_SWEEP | MODE_ZONE | MODE_MANUAL |
- *                 STOP_SERVOS | SET_CENTER |
+ *                 STOP_SERVOS | SET_CENTER | LIGHT_ON | LIGHT_OFF |
  *                 ZONE_Q1 | ZONE_Q2 | ZONE_Q3 | ZONE_Q4
  *   {"type": "servo",   "pan": <0-180 speed>, "tilt": <0-180 deg>, "duration_ms": <optional>}
  *   {"type": "servo",   "pan_angle": <0-180 deg>, "tilt_angle": <0-180 deg>, "speed": <91-180>}
@@ -22,7 +21,7 @@
  *
  * ── Outbound protocol (ESP32 → Pi): ─────────────────────────────────────────
  *   {"type": "state",   "value": "idle" | "moving"}
- *   {"type": "ldr",     "value": <adc 0-4095>, "illumination": true | false}
+ *   {"type": "light",   "illumination": true | false}
  *   {"type": "pan_pos", "pct": <0-100>, "moving": <bool>}   // SWEEP mode only, every 500 ms
  */
 
@@ -31,19 +30,18 @@
 #include <ESP32Servo.h>
 
 #include "config.h"
-#include "ldr_illumination.h"
 #include "servo_controller.h"
 #include "lcd_display.h"
 
 // ── State ──────────────────────────────────────────────────────────────────
 enum class Mode { SWEEP, ZONE_CHECK, MANUAL };
 
-Mode    currentMode  = Mode::SWEEP;
-int     headcount    = 0;
-bool    servoMoving  = false;
+Mode    currentMode     = Mode::SWEEP;
+int     headcount       = 0;
+bool    servoMoving     = false;
+bool    illuminationOn  = false;
 
-unsigned long _lastIllumReport = 0;   // millis() of last periodic LDR report
-unsigned long _lastPanReport   = 0;   // millis() of last pan_pos broadcast
+unsigned long _lastPanReport = 0;   // millis() of last pan_pos broadcast
 
 // ── Serial helpers ──────────────────────────────────────────────────────────
 
@@ -56,14 +54,15 @@ void reportState(const char* state) {
 }
 
 /**
- * Send illumination status to Pi.
- *   {"type": "ldr", "value": <adc>, "illumination": <bool>}
+ * Set auxiliary LED illumination (GPIO 25 → IRLZ44N gate) and report state to Pi.
+ *   {"type": "light", "illumination": <bool>}
  */
-void reportIllumination() {
-    StaticJsonDocument<96> doc;
-    doc["type"]          = "ldr";
-    doc["value"]         = LdrIllumination::getLdrValue();
-    doc["illumination"]  = LdrIllumination::isOn();
+void setIllumination(bool on) {
+    illuminationOn = on;
+    digitalWrite(PIN_ILLUMINATION, illuminationOn ? HIGH : LOW);
+    StaticJsonDocument<64> doc;
+    doc["type"]         = "light";
+    doc["illumination"] = illuminationOn;
     serializeJson(doc, Serial);
     Serial.println();
 }
@@ -142,6 +141,12 @@ void handleIncoming(const String& line) {
             ServoController::setAngleReference(90, SERVO_TILT_DEFAULT_DEG);
             reportState("idle");
 
+        } else if (strcmp(cmd, "LIGHT_ON") == 0) {
+            setIllumination(true);
+
+        } else if (strcmp(cmd, "LIGHT_OFF") == 0) {
+            setIllumination(false);
+
         } else if (strncmp(cmd, "ZONE_", 5) == 0) {
             // e.g. "ZONE_Q1" → move servo to quadrant Q1
             ServoController::moveTo(cmd + 5);   // pass zone name past the "ZONE_" prefix
@@ -154,7 +159,8 @@ void setup() {
     Serial.begin(SERIAL_BAUD);
     while (!Serial) delay(10);
 
-    LdrIllumination::begin(PIN_LDR, PIN_ILLUMINATION);
+    pinMode(PIN_ILLUMINATION, OUTPUT);
+    digitalWrite(PIN_ILLUMINATION, LOW);
     ServoController::begin(PIN_PAN, PIN_TILT);
     LcdDisplay::begin();  // init I2C + LCD; prints "== CLASSCAN ==" splash
 
@@ -171,25 +177,12 @@ void setup() {
     }
 
     reportState("idle");
-    reportIllumination();   // send initial LDR reading to Pi
+    setIllumination(false); // ensure LEDs start OFF and notify Pi
 }
 
 // ── Main loop ──────────────────────────────────────────────────────────────
 void loop() {
-    // 1. LDR → illumination (returns true if state changed)
-    bool illumChanged = LdrIllumination::update();
-    if (illumChanged) {
-        reportIllumination();   // immediate notification on state change
-    } else if (ILLUMINATION_REPORT_INTERVAL_MS > 0) {
-        // Periodic heartbeat so Pi knows LDR is still alive
-        unsigned long now = millis();
-        if (now - _lastIllumReport >= ILLUMINATION_REPORT_INTERVAL_MS) {
-            _lastIllumReport = now;
-            reportIllumination();
-        }
-    }
-
-    // 2. Servo sweep / zone-check / manual
+    // 1. Servo sweep / zone-check / manual
     bool wasMoving = servoMoving;
     if (currentMode == Mode::SWEEP) {
         servoMoving = ServoController::sweep();
