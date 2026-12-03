@@ -757,7 +757,7 @@ def build_internals(L):
             m = load_model(n, (sx, sy, sz))
             obj = m.translate((0, 0, zc)) if m is not None else box(0, 0, zc, sx, sy, sz)
             parts.append((SPECS[n]["label"], rotz(obj, rot).translate((cx, cy, 0)), colors[n]))
-            # Hot-glue strip anchoring ESP32 pins & part-side terminal leads (including LCD/LDR/MOSFET)
+            # Hot-glue strip anchoring ESP32 pins & part-side terminal leads (including LCD/MOSFET)
             glue_esp = box(0, 0, lo - 2.0, sx * 0.85, sy * 0.95, 5.0)
             parts.append(("ESP32 hot-glue terminal anchor",
                           rotz(glue_esp, rot).translate((cx, cy, 0)), (0.95, 0.92, 0.72), 0.55))
@@ -789,7 +789,7 @@ PIN_TABLE = [
     "                        (must have D+/D- data lines + soft silicone jacket so servos don't stall)",
     "  Pi USB <-> ESP32   -> short USB serial cable (115200 baud JSON data + ESP32 logic power)",
     "  ESP32 GPIO14 / 13  -> pan servo signal (GPIO14) / tilt servo signal (GPIO13) [glued @ ESP32]",
-    "  ESP32 GPIO25 / 34  -> inline IRLZ44N MOSFET (100 ohm gate, 10k pulldown) & GL5528 LDR (10k div)",
+    "  ESP32 GPIO25       -> inline IRLZ44N MOSFET (100 ohm gate, 10k pulldown) for LED strip",
     "  ESP32 GPIO21 / 22  -> LCD2004 SDA / SCL (4.7k to 3.3V) + 5V VCC + GND [glued @ LCD & ESP32]",
     "  TWO-PART WIRES     -> part-side leads HOT-GLUED at ESP32/LCD terminals; wire-to-wire mid-span",
     "                        joins are ELECTRICAL-TAPED (not glued) for future troubleshooting",

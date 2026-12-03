@@ -254,13 +254,22 @@ function updateWatchdog(wd) {
     itemEl.className   = `wd-item ${ok ? "wd-ok" : "wd-error"}`;
   });
 
-  // LDR live readout in the sensor-state element
+  // Camera-based brightness & illumination readout
+  const sensorBright = document.getElementById("sensor-brightness");
+  if (sensorBright && wd.brightness !== null && wd.brightness !== undefined) {
+    sensorBright.textContent = `${wd.brightness} / 255`;
+  }
   const sensorState = document.getElementById("sensor-state");
-  if (sensorState) {
-    const ldrRaw = wd.ldr;
-    const illum  = wd.illumination;
-    if (ldrRaw !== null && ldrRaw !== undefined) {
-      sensorState.textContent = illum ? `ON (LDR: ${ldrRaw})` : `OFF (LDR: ${ldrRaw})`;
+  const lightToggle = document.getElementById("light-toggle");
+  const lightLabel  = document.getElementById("light-state-label");
+  if (wd.illumination !== null && wd.illumination !== undefined) {
+    const on   = !!wd.illumination;
+    const mode = wd.light_mode ? ` (${wd.light_mode})` : "";
+    if (sensorState) sensorState.textContent = (on ? "ON" : "OFF") + mode;
+    if (lightToggle) lightToggle.checked = on;
+    if (lightLabel) {
+      lightLabel.textContent = on ? "ON" : "OFF";
+      lightLabel.classList.toggle("on", on);
     }
   }
 
@@ -610,29 +619,25 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // ── Manual Light Control (placeholder) ──────────────────────────
+  // ── Illumination Control ─────────────────────────────────────────
   const lightToggle     = document.getElementById("light-toggle");
   const lightStateLabel = document.getElementById("light-state-label");
-  const lightBrightness = document.getElementById("light-brightness");
-  const lightBrightVal  = document.getElementById("light-brightness-val");
   const sensorState     = document.getElementById("sensor-state");
+  const lightAutoBtn    = document.getElementById("btn-light-auto");
 
   if (lightToggle && lightStateLabel) {
     lightToggle.addEventListener("change", () => {
       const on = lightToggle.checked;
       lightStateLabel.textContent = on ? "ON" : "OFF";
       lightStateLabel.classList.toggle("on", on);
-      if (sensorState) sensorState.textContent = on ? "ON" : "OFF";
-      log(`[Light] Power → ${on ? "ON" : "OFF"}`, on ? "ok" : "");
+      if (sensorState) sensorState.textContent = on ? "ON (MANUAL)" : "OFF (MANUAL)";
+      sendCommand(on ? "LIGHT_ON" : "LIGHT_OFF");
     });
   }
 
-  if (lightBrightness && lightBrightVal) {
-    lightBrightness.addEventListener("input", () => {
-      lightBrightVal.textContent = lightBrightness.value + "%";
-    });
-    lightBrightness.addEventListener("change", () => {
-      log(`[Light] Brightness → ${lightBrightness.value}%`);
+  if (lightAutoBtn) {
+    lightAutoBtn.addEventListener("click", () => {
+      sendCommand("LIGHT_AUTO");
     });
   }
 
