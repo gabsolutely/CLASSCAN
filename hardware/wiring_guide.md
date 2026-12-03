@@ -27,65 +27,64 @@ This document provides full hardware interconnections, circuit schematics, and p
         │ (Micro-USB In)  │◄────── USB Serial ──────►│ (Terminals Glued│
         │                 │  (CP2102 UART @ 115200)  │  no perfboard)  │
         │  USB Port 2 ────┼───────────┐              │                 │
-        └─────────────────┘           │              │   GPIO 34 (ADC) ├──────┐
-                         Soft DATA-Carrying          │   GPIO 25 (OUT) ├──┐   │
-                         Type-C Camera Cable         │   GPIO 14 (PWM) ├┐ │   │
-                                      │              │   GPIO 13 (PWM) ├┼┐│   │
-                                      ▼              │   GPIO 21/22 I2C├┼┼┐   │
-                            [ OV4689 Camera Module ] └─────────────────┘│││   │
-                                                                        │││   │
-  ┌─────────────────────────────────────────────────────────────────────┘││   │
-  │ Pan Servo (MG90S): Signal ── GPIO14, Power ── +5V, Ground ── GND    ││   │
-  ├──────────────────────────────────────────────────────────────────────┘│   │
-  │ Tilt Servo (MG90S): Signal ── GPIO13, Power ── +5V, Ground ── GND     │   │
-  ├───────────────────────────────────────────────────────────────────────┘   │
+        └─────────────────┘           │              │   GPIO 25 (OUT) ├──────┐
+                         Soft DATA-Carrying          │   GPIO 14 (PWM) ├────┐ │
+                         Type-C Camera Cable         │   GPIO 13 (PWM) ├──┐ │ │
+                                      │              │   GPIO 21/22 I2C├─┐│ │ │
+                                      ▼              └─────────────────┘ ││ │ │
+                            [ OV4689 Camera Module ]                     ││ │ │
+                                                                         ││ │ │
+  ┌──────────────────────────────────────────────────────────────────────┘│ │ │
+  │ Pan Servo (MG90S): Signal ── GPIO14, Power ── +5V, Ground ── GND      │ │ │
+  ├───────────────────────────────────────────────────────────────────────┘ │ │
+  │ Tilt Servo (MG90S): Signal ── GPIO13, Power ── +5V, Ground ── GND       │ │
+  ├─────────────────────────────────────────────────────────────────────────┘ │
   │ LCD2004 Display: SDA ── GPIO21, SCL ── GPIO22, Power ── +5V, GND ── GND   │
   ├───────────────────────────────────────────────────────────────────────────┤
   │ Illumination Driver (IRLZ44N): Gate ── GPIO25, Strip ── +5V, GND ── GND   │
   └───────────────────────────────────────────────────────────────────────────┘
-    LDR Ambient Sensor: Signal ── GPIO34, Power ── 3.3V, Ground ── GND
 ```
 
 > [!IMPORTANT]
 > **Two-Part Harness & Wall Power USB-C Notes:**
-> 1. **Glue terminals only, tape wire-to-wire splices:** Hot-glue short part-side leads directly onto the ESP32 headers, LCD2004 backpack, and inline MOSFET/LDR terminals. Wrap mid-span **wire-to-wire joints in electrical tape only** so branches can be opened for troubleshooting even if the box isn't reopened frequently.
+> 1. **Glue terminals only, tape wire-to-wire splices:** Hot-glue short part-side leads directly onto the ESP32 headers, LCD2004 backpack, and inline MOSFET terminals. Wrap mid-span **wire-to-wire joints in electrical tape only** so branches can be opened for troubleshooting even if the box isn't reopened frequently.
 > 2. **USB-C Wall PSU → Pi 3B Micro-USB:** Because the Pi 3 Model B uses a **Micro-USB** power input (5V), pair a soft USB-C power cable with a **USB-C(F) → Micro-USB(M) adapter/5V breakout with 5.1kΩ CC pulldown resistors** (so a 45W USB-C PD charger outputs 5V VBUS), or use a **soft high-current USB-A → Micro-USB cable**.
 > 3. **Soft Data Cable for Camera Head:** The OV4689 pan/tilt head must use a **lightweight, flexible data-carrying Type-C cable** — heavy stiff cables drag down the MG90S servos, and charge-only cables omit `D+`/`D-` data wires.
 
 ---
 
-## 2. Custom LDR & Illumination Circuit Schematic
+## 2. Auxiliary Illumination Circuit Schematic
 
-The illumination system combines an ambient Light Dependent Resistor (LDR) analog voltage divider with an **IRLZ44N logic-level N-channel MOSFET** (or 2N2222 NPN transistor) driving a **5V white LED strip** (or LED array).
+The illumination system uses an **IRLZ44N logic-level N-channel MOSFET** (or 2N2222 NPN transistor) on ESP32 GPIO 25 to switch a **5V white LED strip** (or LED array). Ambient brightness is measured directly from the OV4689 camera frames on the Raspberry Pi 3B, which sends `LIGHT_ON` / `LIGHT_OFF` serial commands to the ESP32 (no separate LDR sensor is required).
 
 ```
-LDR Sensor Divider:                     Auxiliary 5V White LED Strip Driver:
--------------------                     ------------------------------------
+Auxiliary 5V White LED Strip Driver:
+------------------------------------
 
-     +3.3V Rail (ESP32)                              +5.0V Main Power Bus
-            │                                                 │
-            │                                                 ├──[ (+) 5V White LED Strip ]
-            ▼                                                 │            │
-        ┌───────┐                                             │            ▼ (-) Cathode
-        │  LDR  │ (GL5528)                                    │         Drain
-        └───────┘                                             │         ┌───┐
-            │                                                 │   Gate  │   │ IRLZ44N N-MOSFET
-            ├────────► To ESP32 GPIO 34 (ADC1_CH6)     ESP32  ├──[100Ω]─┤   │ (Logic-Level, Vgs ≤ 2V)
-            │                                         GPIO 25 │         └───┘ (or 2N2222 NPN via 1kΩ)
-        ┌───────┐                                     (Signal)│        Source
-        │  10kΩ │ (1/4W Pull-Down)                            │          │
-        └───────┘                                             └─[10kΩ]───┤ (Gate Pulldown)
-            │                                                            │
-            ▼                                                            ▼
-       Common GND                                                   Common GND
+                     +5.0V Main Power Bus
+                            │
+                            ├──[ (+) 5V White LED Strip ]
+                            │            │
+                            │            ▼ (-) Cathode
+                            │         Drain
+                            │         ┌───┐
+                      Gate  │   │ IRLZ44N N-MOSFET
+              ESP32  ├──[100Ω]─┤   │ (Logic-Level, Vgs ≤ 2V)
+             GPIO 25 │         └───┘ (or 2N2222 NPN via 1kΩ)
+             (Signal)│        Source
+                     │          │
+                     └─[10kΩ]───┤ (Gate Pulldown)
+                                │
+                                ▼
+                           Common GND
 ```
 
 ### Circuit Operation & Component Notes:
 1. **IRLZ44N Logic-Level Threshold:** The IRLZ44N is specifically chosen because its gate threshold ($V_{GS(th)} \le 2.0\text{V}$) enables full channel saturation directly from the ESP32's 3.3V GPIO. Standard MOSFETs (like the IRF540N) require 10V gate drive and will overheat or fail to switch properly under 3.3V logic.
 2. **Gate Pulldown Resistor (10kΩ):** Tied between the MOSFET gate and GND to prevent floating gate states and accidental LED flickering during ESP32 boot/reset.
 3. **Power Budget:** Ensure the 5V white LED strip segment draws $\le 500\text{ mA}$ and connects to the main +5V wall supply splice (never through the ESP32 USB diode) so the Raspberry Pi 3B retains clean headroom.
-4. **Daylight Conditions:** Light falls on LDR $\to$ resistance drops ($< 2\text{k}\Omega$) $\to$ GPIO 34 voltage rises toward 3.3V (ADC count $> 2500$). ESP32 firmware holds GPIO 25 `LOW` (LEDs remain OFF).
-5. **Dark / Dim Conditions:** Ambient light falls $\to$ resistance increases ($> 50\text{k}\Omega$) $\to$ GPIO 34 voltage drops toward 0V (ADC count $< 1500$). ESP32 firmware drives GPIO 25 `HIGH`, turning ON the MOSFET and illuminating the target area.
+4. **Daylight Conditions:** Camera frame luminance remains above `BRIGHTNESS_DIM_THRESHOLD`. Pi keeps ESP32 GPIO 25 `LOW` via `LIGHT_OFF` (LEDs remain OFF).
+5. **Dark / Dim Conditions:** Mean frame luminance drops below threshold. Pi sends `LIGHT_ON` over serial and ESP32 firmware drives GPIO 25 `HIGH`, turning ON the MOSFET and illuminating the target area.
 
 ---
 
