@@ -150,7 +150,7 @@ Prove the core detection pipeline works end-to-end on target hardware:
 ### Hardware Integration (Post-PoC)
 - Pan/tilt servos, sweep mode, quadrant/zone targeting (servo "radar" mount prototype on ESP32)
 - LCD2004 headcount display driven by ESP32 (I2C 20×4, PCF8574 backpack; glued at pins, mid-span taped)
-- Custom LDR-triggered illumination LED module (IRLZ44N MOSFET + 5V white LED strip, inline wired without perfboard)
+- Custom camera-brightness-triggered illumination LED module (IRLZ44N MOSFET on GPIO 25 + 5V white LED strip, inline wired without perfboard)
 - ABS junction box enclosure (174×174×73 mm) with pan/tilt bracket mount and `15×10 mm` wall-power pass-through
 - Tethered 5V wall power via soft high-current Type-C cable (+ 5.1kΩ Micro-USB adapter/tap) replacing retired 18650 battery/boost modules, plus soft data-carrying Type-C camera cable
 - Full hardware handshake between Pi 3B and ESP32 over serial (JSON telemetry @ 115200 baud)
@@ -205,7 +205,7 @@ Prove the core detection pipeline works end-to-end on target hardware:
 | Pi Acrylic Case (clear, enclosed, with active fan) | **✅ Installed & Wired** (GPIO Pin 4/6, ~36°C operating temp) |
 | ESP32 DevKit V1 | **✅ Active (Glued at terminals)** (no perfboard; part leads hot-glued, mid-span wire-to-wire splices taped; GPIO 14 pan, GPIO 13 tilt, GPIO 21/22 LCD) |
 | OV4689 4MP BSI USB Camera (UVC, Type-C/A) | **✅ In hand & active at /dev/video0** (exposure baseline configured; upgrading to **soft data Type-C cable** so servos turn cleanly) |
-| Light Sensor (LDR) + Illumination (2W COB LED + IRLZ44N) | **In hand / circuit designed** (5V COB LED bar, IRLZ44N gate pulldown, inline MOSFET driver without perfboard) |
+| Illumination Module (2W COB LED + IRLZ44N) | **Circuit designed** (5V COB LED bar, IRLZ44N gate pulldown, inline MOSFET driver on GPIO 25 without perfboard, triggered by Pi camera brightness) |
 | Pan/Tilt Bracket + MG90S Servos | **✅ In hand** (mini ABS bracket kit; MG90S metal-gear servos for dual-axis sweep) |
 | **LCD2004 (I2C, 20×4 character LCD)** | **✅ In hand (Terminals glued)** (20×4 character LCD with PCF8574 I2C backpack; part-side leads glued, mid-span taped) |
 | Power: Wall 5V PSU + Soft Type-C Cables | **Wall PSU in hand / Soft cables pending** (18650 battery & boost modules retired; tethered 5V wall PSU via soft Type-C cable through `15×10 mm` pass-through slot) |

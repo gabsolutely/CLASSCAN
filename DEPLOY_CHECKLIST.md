@@ -120,7 +120,7 @@ python scripts/export_to_tflite.py --mode density \
   SERIAL_PORT = "/dev/ttyUSB0"   # <- update if different
   ```
 - [ ] Servo mechanism physically attached to pan/tilt bracket (genuine MG90S metal-gear servos) and free to rotate without obstruction (camera routed with **soft data-carrying Type-C cable**)
-- [ ] LDR and illumination LED circuit wired per `hardware/wiring_guide.md` (IRLZ44N logic-level MOSFET, 5V LED strip, 10k pulldown — inline taped/glued at ESP32 terminals)
+- [ ] Illumination LED circuit wired per `hardware/wiring_guide.md` (IRLZ44N logic-level MOSFET on GPIO 25, 5V LED strip, 100Ω gate resistor + 10k pulldown — inline taped/glued at ESP32 terminals)
 - [x] LCD2004 display (20×4 character LCD, PCF8574 I2C backpack) wired to ESP32 (**GPIO 21 SDA, GPIO 22 SCL**, 5V VCC, GND) — part-side glued, mid-span wire-to-wire taped
 
 ---
@@ -166,7 +166,7 @@ python main.py
 - [ ] Camera mounted to pan/tilt bracket and pointed at the classroom area of interest
 - [ ] ESP32 connected to Pi via short USB serial cable; reports `{"type":"state","value":"idle"}`
 - [ ] LCD2004 display (I2C 20×4) shows received headcount locally in crisp text on row 2
-- [ ] LDR / illumination circuit responds to ambient light changes (LED strip activates in darkness, total draw ≤500mA)
+- [ ] Camera-based illumination circuit responds to ambient brightness drops (`LIGHT_ON` / `LIGHT_OFF` commands trigger LED strip via GPIO 25, total draw ≤500mA)
 
 ---
 

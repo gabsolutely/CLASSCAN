@@ -5,7 +5,7 @@ A ceiling-mounted smart camera turret that automatically detects and counts peop
 
 ### __WORK IN PROGRESS, ACTIVELY CHANGING__
 
-**Status:** **PoC validated; actively progressing in Phase 2 (hardware integration).** Full vision pipeline (Raspberry Pi 3B + OV4689 camera + density model + dashboard server + threaded inference worker) confirmed operational on target hardware. **Final AI model: `classcan_v5_final.tflite`** (MobileNetV3-Large density-map regression) achieves **MAE=1.47, Pearson r=0.86, within ±2=72%** on a 5-clip leave-one-session-out holdout (356 frames), outperforming previous baseline models across all clips. Phase 2 hardware integration is underway: ESP32 co-processor integration, dual-axis pan/tilt servos, LCD2004 status display, dynamic LDR illumination, and modular enclosure. Local connectivity (USB gadget mode RNDIS, direct ethernet, and local Wi-Fi hotspot) is fully operational.
+**Status:** **PoC validated; actively progressing in Phase 2 (hardware integration).** Full vision pipeline (Raspberry Pi 3B + OV4689 camera + density model + dashboard server + threaded inference worker) confirmed operational on target hardware. **Final AI model: `classcan_v5_final.tflite`** (MobileNetV3-Large density-map regression) achieves **MAE=1.47, Pearson r=0.86, within ±2=72%** on a 5-clip leave-one-session-out holdout (356 frames), outperforming previous baseline models across all clips. Phase 2 hardware integration is underway: ESP32 co-processor integration, dual-axis pan/tilt servos, LCD2004 status display, camera-triggered illumination, and modular enclosure. Local connectivity (USB gadget mode RNDIS, direct ethernet, and local Wi-Fi hotspot) is fully operational.
 
 ---
 
@@ -20,7 +20,7 @@ Most schools still rely on manual headcount and attendance checking — slow, er
 - Switchable camera behavior: continuous room-wide sweep for general occupancy, or targeted sequential quadrant/seat positioning (servo points at each calibrated position) for verified per-zone vacant/occupied status
 - Quadrant-based zone detection (not per-seat) to shrink blind-spot windows, reduce inference load, and absorb in-quadrant seat shuffling as a non-event; includes a self-consistency check that re-scans if per-quadrant counts don't reconcile with the expected total, rather than trusting a single pass blindly
 - Streams count + periodic snapshot images to a wireless laptop dashboard; dashboard can also send commands (e.g. mode switch, check specific zone) back to the turret; supports one-click **event log CSV download** for the full monitoring session
-- Custom LDR-triggered illumination module (own-built, not a packaged IR unit) — brightens the scene automatically in dim/evening conditions
+- Custom camera-brightness-triggered illumination module (own-built, not a packaged IR unit) — brightens the scene automatically in dim/evening conditions using the OV4689 camera's luminance measurement
 - Uses pan/tilt servos to sweep the room for wider coverage from a single ceiling-mounted unit
 - Runs on tethered 5V wall power via a soft high-current USB-C power cable (for continuous 12h+ daily school operation without battery sag or recharging downtime)
 - Keeps functioning locally (sweep, lighting, LCD display count) even if Wi-Fi or the dashboard goes down
@@ -46,7 +46,7 @@ Most schools still rely on manual headcount and attendance checking — slow, er
                     └──◄► USB Serial ──◄► [ESP32]
                                                     │
                                                     ├──► Servo PWM (sweep or quadrant-targeted positioning)
-                                                    ├──► LDR read → custom illumination LED module
+                                                    ├──► IRLZ44N MOSFET → illumination LED module (on Pi LIGHT_ON/OFF)
                                                     └──► LCD2004 Display (I2C 20×4 character LCD) (local headcount)
 ```
 
@@ -56,7 +56,7 @@ Commands from the dashboard (e.g. "switch to zone-check mode", "check quadrant 2
 
 **Raspberry Pi 3B — the brain.** Runs headless **Raspberry Pi OS Lite (64-bit, Trixie)**. The quad-core Cortex-A53 CPU runs TFLite inference (`ai-edge-litert`), change detection, and communication bridging. Live continuous-stream inference is avoided due to CPU limits; CLASSCAN instead uses periodic snapshot detection with immediate re-trigger on significant frame change. Primary model: **`classcan_density_v4` density-map regression** (MobileNetV3-Large backbone, 104×104 density map output, softplus activation) achieving **MAE = 2.13 ($r=0.9951$) overall and MAE = 0.93 in the 0–20 quadrant operational regime**. Pi 3B CPU benchmark: density model **702.3 ms/frame**, box detector **0.557 s/frame** (both XNNPACK, float32). The **MobileNetV3-Large @ 416×416 box detector** (F1=31.8%, MAE=3.84, $r=0.986$ with 2×2 tiling and Soft-NMS) is available for visual HUD bounding boxes. Handles all networking via onboard Wi-Fi and bridges to ESP32 over USB serial.
 
-**ESP32 — the hands.** Fully isolated from networking (its Wi-Fi radio is unused by design — networking stays on the Pi 3B); handles physical I/O only: servo positioning (sweep or quadrant-targeted), LDR-triggered custom illumination module, and driving the LCD2004 I2C display. Receives commands only via USB serial from the Pi 3B — never connects to the network directly. Runs autonomously in default sweep mode — sweep and lighting logic continue even if the network or laptop dashboard drops. Reports its own state (idle/moving) back over serial so the Pi 3B's change-detection trigger can distinguish the turret's own motion from an actual change in the room. Supports a calibrated quadrant/seat pan-tilt lookup table for targeted mode, switchable with general sweep mode via dashboard command.
+**ESP32 — the hands.** Fully isolated from networking (its Wi-Fi radio is unused by design — networking stays on the Pi 3B); handles physical I/O only: servo positioning (sweep or quadrant-targeted), MOSFET switching of the custom illumination module (on `LIGHT_ON`/`LIGHT_OFF` commands from Pi), and driving the LCD2004 I2C display. Receives commands only via USB serial from the Pi 3B — never connects to the network directly. Runs autonomously in default sweep mode — sweep and LCD display continue even if the network or laptop dashboard drops. Reports its own state (idle/moving) back over serial so the Pi 3B's change-detection trigger can distinguish the turret's own motion from an actual change in the room. Supports a calibrated quadrant/seat pan-tilt lookup table for targeted mode, switchable with general sweep mode via dashboard command.
 
 **Laptop Dashboard — the display.** Receives headcount and periodic snapshots over Wi-Fi from the Pi 3B, and presents a real-time monitoring view. Can send mode-switch and zone-check commands back to the turret.
 
@@ -143,10 +143,9 @@ Initial smoke-testing of the software pipeline (`detector.py` with LiteRT/TFLite
 | Component | Status / Purpose |
 |---|---|
 | Raspberry Pi 3B (1GB RAM) | **In hand & running** — Main compute: Raspberry Pi OS Lite (64-bit) + TFLite inference; onboard Wi-Fi + Bluetooth |
-| ESP32 | **Wired & Glued at Terminals** — Physical I/O controller (no perfboard; part leads hot-glued at ESP32 pins, mid-span splices electrical-taped for servicing): servos (GPIO 14 pan, GPIO 13 tilt), LDR (GPIO 34), illumination (GPIO 25), LCD2004 display (GPIO 21/22), USB serial link to Pi 3B |
-| OV4689 4MP BSI USB Camera Module (UVC, Type-C/A) | **In hand & connected** — Video feed for detection; ~2×2 cm footprint, ~3 cm tall (uses thin **soft data-carrying Type-C cable** so servos turn cleanly) |
-| Light Sensor (LDR) | **In hand** — Detects ambient brightness, triggers illumination module |
-| Custom illumination LED module (self-built, LDR-triggered) | **Procurement** — 2W 5V USB COB LED bar + IRLZ44N MOSFET driver, inline-wired to ESP32 (no perfboard) |
+| ESP32 | **Wired & Glued at Terminals** — Physical I/O controller (no perfboard; part leads hot-glued at ESP32 pins, mid-span splices electrical-taped for servicing): servos (GPIO 14 pan, GPIO 13 tilt), illumination (GPIO 25), LCD2004 display (GPIO 21/22), USB serial link to Pi 3B |
+| OV4689 4MP BSI USB Camera Module (UVC, Type-C/A) | **In hand & connected** — Video feed for detection & ambient brightness sensing; ~2×2 cm footprint, ~3 cm tall (uses thin **soft data-carrying Type-C cable** so servos turn cleanly) |
+| Custom illumination LED module (self-built, camera-triggered) | **Procurement** — 2W 5V USB COB LED bar + IRLZ44N MOSFET driver, inline-wired to ESP32 GPIO 25 (no perfboard) |
 | Pan/Tilt Bracket + MG90S Servos | **In hand & active** — Mini ABS pan/tilt bracket kit with MG90S metal-gear servos (Pan on GPIO 14, Tilt on GPIO 13) for dual-axis positioning. |
 | **LCD2004 (I2C, 20×4 character LCD, blue backlight)** | **In hand & active** — 20×4 character LCD with I2C backpack interface (PCF8574, 4 pins: VCC, GND, SDA on GPIO 21, SCL on GPIO 22; backpack leads glued, mid-span wire-to-wire splice taped). |
 | Wall 5V Power + Soft Type-C Cables | **Wall PSU in hand / Soft cables to acquire** — Tethered external 5V ≥3A / 45W USB-C wall adapter + soft high-current Type-C power cable (with 5.1kΩ CC Micro-USB adapter/tap) replacing the retired 18650/boost module. |
@@ -177,7 +176,7 @@ Full itemized BOM, search queries, and pre-purchase verification guide: see [`do
 - [ ] **Empty-Room False-Positive Test:** Hard-negative crops (595 items) missing from Drive — locate and re-run. v5 not yet tested on empty/clutter-only frames.
 - [ ] **5+ People Validation:** AI detection not yet tested with real classroom occupancy.
 - [x] **ESP32 Serial Integration (Phase 2):** Headcount output and zone synchronization integrated via ESP32 serial bridge; `zone_ready` settle handshake and `NEXT_ZONE` commands operational.
-- [ ] **Illumination Module (Phase 2):** 2W COB LED bar + IRLZ44N MOSFET + LDR circuit, wired to ESP32 ADC/GPIO.
+- [ ] **Illumination Module (Phase 2):** 2W COB LED bar + IRLZ44N MOSFET circuit wired to ESP32 GPIO 25 (driven by Pi camera brightness).
 - [x] **Turret & Quadrant Calibration (Phase 2):** Option B 4-Quadrant Accumulator implemented — sequential Q1–Q4 quadrant scanning with stationary settle handshake and 3-shot median filtering.
 - [x] **4-Quadrant Accumulator & Dashboard Integration (Nov 2026):** Option B implemented — full-room scan across Q1–Q4 with active zone indicators, scan status badges, cycle-complete notifications, Rescan button, and `trial_log.csv` logging.
 - [ ] **Full-System Benchmarking:** Record end-to-end latency, temperature, and detection accuracy under live classroom conditions.
@@ -188,10 +187,6 @@ Full itemized BOM, search queries, and pre-purchase verification guide: see [`do
 
 ```
 ESP32 loop (autonomous, runs independent of network):
-    read LDR
-    if dim: enable illumination module
-    else: illumination off
-
     if mode == SWEEP:
         continuously sweep servos through pan/tilt pattern
     if mode == ZONE_CHECK:
@@ -199,11 +194,12 @@ ESP32 loop (autonomous, runs independent of network):
         when turret settles for >=250ms, emit "zone_ready" handshake,
         wait for "NEXT_ZONE" command from Pi 3B (with 6s fallback) before advancing
 
-    if command received via serial: update mode / move to specific quadrant
+    if command received via serial: update mode / move to specific quadrant / toggle illumination LEDs
     if new headcount received via serial: update LCD2004 display
 
 Pi 3B loop:
     capture camera frame
+    measure mean frame luminance; if dim (with hysteresis): send LIGHT_ON / LIGHT_OFF to ESP32
     if ESP32 reports "idle" and frame differs significantly from last checked frame:
         run TFLite (`classcan_density_v4` density-map regression, primary) inference immediately
     else:
@@ -228,7 +224,7 @@ Pi 3B loop:
 │   │   ├── comms/      → dashboard_server.py, serial bridge
 │   │   ├── config.py   → Deployment constants, thresholds, zone coordinates
 │   │   └── main.py     → Main execution loop & system coordinator
-│   ├── esp32/          → ESP32 firmware (servo control, LDR illumination, LCD2004 display (I2C 20×4))
+│   ├── esp32/          → ESP32 firmware (servo control, LED illumination driver, LCD2004 display (I2C 20×4))
 │   └── dashboard/      → Laptop web/client monitoring interface
 ├── scripts/            → Hardware & inference smoke-test scripts (run_on_image.py)
 ├── tests/              → Automated pytest test suite
