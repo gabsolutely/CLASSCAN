@@ -10,7 +10,7 @@ Protocol (newline-delimited JSON):
 
   ESP32 → Pi:
     {"type": "state",   "value": "idle" | "moving"}
-    {"type": "ldr",     "value": <adc 0-4095>, "illumination": true | false}
+    {"type": "light",   "illumination": true | false}
     {"type": "pan_pos", "pct": <0-100>, "moving": <bool>}
 
 Notes:
@@ -40,10 +40,9 @@ class SerialBridge:
     def __init__(self, port: str, baud: int):
         self.port = port
         self.baud = baud
-        self._state       = "idle"
-        self._illumination = False   # True when ESP32 has turned its LEDs on
-        self._ldr_value   = None     # Last raw ADC reading (0-4095), None before first report
-        self._pan_pct     = 50       # Estimated pan position 0-100 (dead-reckoned by ESP32)
+        self._state        = "idle"
+        self._illumination = False   # True when ESP32 illumination LEDs are on
+        self._pan_pct      = 50      # Estimated pan position 0-100 (dead-reckoned by ESP32)
         self._pan_moving  = False    # True while ESP32 pan servo is in motion
         self._pending_zone = None    # Set when ESP32 signals a quadrant is settled ('zone_ready')
         self._lock        = threading.Lock()
@@ -86,10 +85,8 @@ class SerialBridge:
                         self._pending_zone = msg.get("zone", "Q1")
                         self._state = "idle"
 
-                elif msg_type == "ldr":
+                elif msg_type == "light":
                     with self._lock:
-                        if "value" in msg:
-                            self._ldr_value = int(msg["value"])
                         if "illumination" in msg:
                             self._illumination = bool(msg["illumination"])
 
@@ -132,11 +129,6 @@ class SerialBridge:
         """Returns True when the ESP32's illumination LEDs are currently on."""
         with self._lock:
             return self._illumination
-
-    def get_ldr_value(self) -> int | None:
-        """Returns the last raw ADC reading from the LDR (0-4095), or None if not yet received."""
-        with self._lock:
-            return self._ldr_value
 
     def get_pan_pct(self) -> int:
         """Returns the estimated pan servo sweep position (0-100%)."""
@@ -183,8 +175,14 @@ class SerialBridge:
         self._send(msg)
 
     def send_command(self, cmd: str):
-        """Send a named command string (MODE_SWEEP, STOP_SERVOS, ZONE_Q1, etc.)."""
+        """Send a named command string (MODE_SWEEP, STOP_SERVOS, ZONE_Q1, LIGHT_ON, etc.)."""
         self._send({"type": "command", "value": cmd})
+
+    def send_light(self, on: bool):
+        """Turn the ESP32 auxiliary LED illumination ON or OFF via serial command."""
+        with self._lock:
+            self._illumination = bool(on)
+        self.send_command("LIGHT_ON" if on else "LIGHT_OFF")
 
     def send_servo_speed(self, pan: int, tilt: int = 30, duration_ms: int = 0):
         """

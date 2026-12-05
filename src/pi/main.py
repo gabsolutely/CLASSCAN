@@ -73,6 +73,14 @@ def parse_args():
     return parser.parse_args()
 
 
+def _send_light(serial_bridge, on: bool) -> None:
+    """Send LIGHT_ON/LIGHT_OFF via SerialBridge (compatible with older SerialBridge too)."""
+    if hasattr(serial_bridge, "send_light"):
+        serial_bridge.send_light(on)
+    else:
+        serial_bridge.send_command("LIGHT_ON" if on else "LIGHT_OFF")
+
+
 def main():
     args = parse_args()
     cfg = Config()
@@ -405,7 +413,9 @@ def main():
                 _now_b = time.time()
                 if is_new_frame and (_now_b - _last_brightness_check >= 1.0):
                     _last_brightness_check = _now_b
-                    frame_brightness = float(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).mean())
+                    frame_brightness = float(
+                        (cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame).mean()
+                    )
                     if getattr(cfg, "AUTO_ILLUMINATION_ENABLED", True) and manual_light_override is None:
                         _cur_light = serial_bridge.get_illumination()
                         _thresh = getattr(cfg, "BRIGHTNESS_DIM_THRESHOLD", 55.0)
@@ -413,11 +423,11 @@ def main():
                         _hold_s = getattr(cfg, "BRIGHTNESS_MIN_HOLD_S", 10.0)
                         if (_now_b - _last_light_change) >= _hold_s:
                             if not _cur_light and frame_brightness < (_thresh - _hyst / 2.0):
-                                serial_bridge.send_light(True)
+                                _send_light(serial_bridge, True)
                                 _last_light_change = _now_b
                                 print(f"[CLASSCAN][Light] Camera dim ({frame_brightness:.1f}/255) -> LIGHT_ON")
                             elif _cur_light and frame_brightness > (_thresh + _hyst):
-                                serial_bridge.send_light(False)
+                                _send_light(serial_bridge, False)
                                 _last_light_change = _now_b
                                 print(f"[CLASSCAN][Light] Camera bright ({frame_brightness:.1f}/255) -> LIGHT_OFF")
             esp_state = serial_bridge.get_state()  # "idle" | "moving"
@@ -594,10 +604,10 @@ def main():
                 print(f"[CLASSCAN] Command received from dashboard: {cmd}")
                 if cmd == "LIGHT_ON":
                     manual_light_override = True
-                    serial_bridge.send_light(True)
+                    _send_light(serial_bridge, True)
                 elif cmd == "LIGHT_OFF":
                     manual_light_override = False
-                    serial_bridge.send_light(False)
+                    _send_light(serial_bridge, False)
                 elif cmd == "LIGHT_AUTO":
                     manual_light_override = None
                 else:
@@ -617,7 +627,6 @@ def main():
                     zone_inference_pending = False
                     cycle_complete = False
                     serial_bridge.send_zones(accumulated_zones, 0)
-                    serial_bridge.send_command("RESCAN")
                     print("[CLASSCAN] RESCAN triggered - zone accumulator reset")
 
             # Dynamic loop pacing: when a new frame is processed, sleep just enough

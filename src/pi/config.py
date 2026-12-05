@@ -138,3 +138,13 @@ class Config:
     # The display frame shown in the dashboard is rotated 180 deg for readability;
     # AI inference always uses the original unflipped frame.
     CAMERA_FLIP: bool = True
+
+    # ── Camera-Based Auto Illumination (replaces removed LDR) ──────────────
+    # Mean frame luminance (0-255 grayscale) measured from the OV4689 feed.
+    # When brightness drops below BRIGHTNESS_DIM_THRESHOLD, Pi sends LIGHT_ON
+    # to the ESP32 IRLZ44N MOSFET driver (GPIO 25); hysteresis + min hold time
+    # prevent feedback oscillation once the LED bar turns ON.
+    AUTO_ILLUMINATION_ENABLED: bool  = True
+    BRIGHTNESS_DIM_THRESHOLD: float  = 55.0
+    BRIGHTNESS_HYSTERESIS: float     = 15.0
+    BRIGHTNESS_MIN_HOLD_S: float     = 10.0
