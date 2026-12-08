@@ -1,0 +1,67 @@
+FIT CHECK (internal layout)
+  [PASS] no overlaps, plug space clear, power entry unobstructed, nothing behind LCD
+
+LAYOUT (centre x, y, rotation) - floor plan, +Y = front
+  Pi 3B + acrylic case             (+12.0, +30.5)  rot 270
+  ESP32 (wires glued at pins)      (-28.5, -34.0)  rot 180
+  Taped 5V/GND + signal splice hub (-32.5, +0.0)  rot 270
+  Power pass-through slot          wall -X, u=-4.0 (15x10, replaces switch + charger slots)
+  Perfboard / 18650 / Module       REMOVED (wall-powered; ESP32 & LCD terminals glued, splices taped)
+  Lid cable hole                   at (-28.0, 0.0)
+  LCD                              wall -Y, u=+0.0, centre z=-34
+
+WIRE LENGTHS (needed incl. slack vs what you have, mm)
+  [OK]     Camera soft USB-C data     need   286  have   500  spare  214
+  [OK]     Pan servo leads (2-part)   need   209  have   250  spare   41 [2-pt taped]
+  [OK]     Tilt servo leads (2-pt)    need   234  have   250  spare   16 [2-pt taped]
+  [OK]     LED bar lead (MOSFET)      need   239  have   250  spare   11 [2-pt taped]
+  [OK]     Pi - ESP32 USB serial      need   116  have   300  spare  184
+  [OK]     Wall USB-C power in        need   120  have  1500  spare 1380 [2-pt taped]
+  [OK]     Splice -> Pi Micro-USB     need   146  have   220  spare   74 [2-pt taped]
+  [OK]     5V/GND rail -> ESP32       need   128  have   320  spare  192 [2-pt taped]
+  [OK]     LCD I2C+5V (2-part)        need   205  have   320  spare  115 [2-pt taped]
+
+PIN / CONNECTION TABLE (Rev 3 - Wall Power / No Battery / No Perfboard)
+  WALL POWER         -> 5V wall charger (45W USB-C PSU) -> soft high-current USB-C power cable ->
+                        15x10 mm pass-through slot (ex-switch hole) -> taped 5V/GND splice hub
+  USB-C/Micro note   -> Raspberry Pi 3B needs Micro-USB 5V; use USB-C(F)->Micro-USB(M) w/ 5.1k CC
+                        pulldown resistors (or USB-A->Micro-USB high-current soft cable) to Pi + 5V tap
+  CAMERA CABLE       -> OV4689 USB Type-C <-> Pi USB-A via thin SOFT DATA-CARRYING Type-C cable
+                        (must have D+/D- data lines + soft silicone jacket so servos don't stall)
+  Pi USB <-> ESP32   -> short USB serial cable (115200 baud JSON data + ESP32 logic power)
+  ESP32 GPIO14 / 13  -> pan servo signal (GPIO14) / tilt servo signal (GPIO13) [glued @ ESP32]
+  ESP32 GPIO25       -> inline IRLZ44N MOSFET (100 ohm gate, 10k pulldown) for LED strip
+  ESP32 GPIO21 / 22  -> LCD2004 SDA / SCL (4.7k to 3.3V) + 5V VCC + GND [glued @ LCD & ESP32]
+  TWO-PART WIRES     -> part-side leads HOT-GLUED at ESP32/LCD terminals; wire-to-wire mid-span
+                        joins are ELECTRICAL-TAPED (not glued) for future troubleshooting
+
+3D MODELS
+  none found in ./models/ (simple blocks used; see models/README.txt)
+
+CAMERA SWEEP CHECK (negative tilt = looking down; 0 collisions = clear)
+  [HIT] pan -80, tilt -60: camera head hits tilt servo / bracket
+  [HIT] pan -80, tilt -40: camera head hits tilt servo / bracket
+  [HIT] pan -80, tilt -20: camera head hits tilt servo / bracket
+  [HIT] pan -80, tilt +20: camera head hits tilt servo / bracket
+  [HIT] pan -80, tilt +40: camera head hits lid, camera head hits pan servo, camera head hits tilt servo / bracket
+  [HIT] pan -40, tilt -60: camera head hits tilt servo / bracket
+  [HIT] pan -40, tilt -40: camera head hits tilt servo / bracket
+  [HIT] pan -40, tilt -20: camera head hits tilt servo / bracket
+  [HIT] pan -40, tilt +20: camera head hits tilt servo / bracket
+  [HIT] pan -40, tilt +40: camera head hits lid, camera head hits pan servo, camera head hits tilt servo / bracket
+  [HIT] pan +0, tilt -60: camera head hits tilt servo / bracket
+  [HIT] pan +0, tilt -40: camera head hits tilt servo / bracket
+  [HIT] pan +0, tilt -20: camera head hits tilt servo / bracket
+  [HIT] pan +0, tilt +20: camera head hits tilt servo / bracket
+  [HIT] pan +0, tilt +40: camera head hits lid, camera head hits tilt servo / bracket
+  [HIT] pan +40, tilt -60: camera head hits tilt servo / bracket
+  [HIT] pan +40, tilt -40: camera head hits tilt servo / bracket
+  [HIT] pan +40, tilt -20: camera head hits tilt servo / bracket
+  [HIT] pan +40, tilt +20: camera head hits tilt servo / bracket
+  [HIT] pan +40, tilt +40: camera head hits lid, camera head hits pan servo, camera head hits tilt servo / bracket
+  [HIT] pan +80, tilt -60: camera head hits tilt servo / bracket
+  [HIT] pan +80, tilt -40: camera head hits tilt servo / bracket
+  [HIT] pan +80, tilt -20: camera head hits tilt servo / bracket
+  [HIT] pan +80, tilt +20: camera head hits tilt servo / bracket
+  [HIT] pan +80, tilt +40: camera head hits lid, camera head hits pan servo, camera head hits tilt servo / bracket
+  -> set those as software limits in the ESP32 firmware
