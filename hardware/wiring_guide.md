@@ -1,7 +1,7 @@
 # CLASSCAN — Complete System Wiring & Circuit Guide
 
 > [!IMPORTANT]
-> **Assembly Status (Nov 2026):** **Battery modules and perfboard are removed** — the unit runs directly on **tethered 5V wall power** via a soft power cable entering the enclosure through a single `15×10 mm` pass-through slot. **ESP32 and LCD2004 part-side terminal wires are hot-glued directly** to prevent vibration disconnects; **mid-span wire-to-wire splices are electrical-taped (not glued)** so components remain serviceable for troubleshooting inside the enclosure.
+> **Assembly Status (Dec 2026):** **Battery modules, perfboard, and external LDR sensor are removed** — the unit runs directly on **tethered 5V wall power** via a soft power cable entering the enclosure through a single `15×10 mm` pass-through slot. **ESP32 and LCD2004 part-side terminal wires are hot-glued directly** to prevent vibration disconnects; **mid-span wire-to-wire splices are electrical-taped (not glued)** so components remain serviceable for troubleshooting inside the enclosure.
 
 This document provides full hardware interconnections, circuit schematics, and power distribution diagrams for the CLASSCAN system.
 
@@ -26,18 +26,18 @@ This document provides full hardware interconnections, circuit schematics, and p
         │ Raspberry Pi 3B │                          │ ESP32 DevKit V1 │
         │ (Micro-USB In)  │◄────── USB Serial ──────►│ (Terminals Glued│
         │                 │  (CP2102 UART @ 115200)  │  no perfboard)  │
-        │  USB Port 2 ────┼───────────┐              │                 │
-        └─────────────────┘           │              │   GPIO 25 (OUT) ├──────┐
-                         Soft DATA-Carrying          │   GPIO 14 (PWM) ├────┐ │
-                         Type-C Camera Cable         │   GPIO 13 (PWM) ├──┐ │ │
-                                      │              │   GPIO 21/22 I2C├─┐│ │ │
-                                      ▼              └─────────────────┘ ││ │ │
+        │  USB Port 2 ────┼───────────┐              │   GPIO 25 (OUT) ├──────┐
+        └─────────────────┘           │              │   GPIO 18 (PWM) ├────┐ │
+                         Soft DATA-Carrying          │   GPIO 19 (PWM) ├──┐ │ │
+                         Type-C Camera Cable         │   GPIO 21/22 I2C├─┐│ │ │
+                                      │              └─────────────────┘ ││ │ │
+                                      ▼                                  ││ │ │
                             [ OV4689 Camera Module ]                     ││ │ │
                                                                          ││ │ │
   ┌──────────────────────────────────────────────────────────────────────┘│ │ │
-  │ Pan Servo (MG90S): Signal ── GPIO14, Power ── +5V, Ground ── GND      │ │ │
+  │ Pan Servo (MG90S): Signal ── GPIO18, Power ── +5V, Ground ── GND      │ │ │
   ├───────────────────────────────────────────────────────────────────────┘ │ │
-  │ Tilt Servo (MG90S): Signal ── GPIO13, Power ── +5V, Ground ── GND       │ │
+  │ Tilt Servo (MG90S): Signal ── GPIO19, Power ── +5V, Ground ── GND       │ │
   ├─────────────────────────────────────────────────────────────────────────┘ │
   │ LCD2004 Display: SDA ── GPIO21, SCL ── GPIO22, Power ── +5V, GND ── GND   │
   ├───────────────────────────────────────────────────────────────────────────┤
@@ -96,7 +96,7 @@ Auxiliary 5V White LED Strip Driver:
                                             ┌──────────┴──────────┐
                                             │ Positive (Red Wire) │
                                             │                     │
-ESP32 GPIO 14 (Pan PWM) ───────────────────►│ Signal (Orange Wire)│  [ MG90S Pan Servo ]
+ESP32 GPIO 18 (Pan PWM) ───────────────────►│ Signal (Orange Wire)│  [ MG90S Pan Servo ]
                                             │                     │
                                             │ Ground (Brown Wire) │
                                             └──────────┬──────────┘
@@ -106,7 +106,7 @@ ESP32 GPIO 14 (Pan PWM) ──────────────────�
                                             ┌──────────┴──────────┐              │
                                             │ Positive (Red Wire) │              │
                                             │                     │              │
-ESP32 GPIO 13 (Tilt PWM) ──────────────────►│ Signal (Orange Wire)│  [ MG90S Tilt Servo ]
+ESP32 GPIO 19 (Tilt PWM) ──────────────────►│ Signal (Orange Wire)│  [ MG90S Tilt Servo ]
                                             │                     │              │
                                             │ Ground (Brown Wire) │              │
                                             └─────────────────────┘              │
@@ -144,7 +144,7 @@ ESP32 GPIO 22 (SCL)  ──────[4.7kΩ pull-up to 3.3V]─────�
 ```
 
 > [!IMPORTANT]
-> **I2C, Servo Pins & Two-Part Harness:** LCD I2C uses default hardware pins **GPIO 21 (SDA)** and **GPIO 22 (SCL)** via `Wire.begin(PIN_LCD_SDA, PIN_LCD_SCL)`. Servos are wired to **GPIO 14 (Pan)** and **GPIO 13 (Tilt)**. **Hot-glue part-side leads directly onto both the ESP32 headers and LCD2004 backpack**, and join the mid-span wire-to-wire extensions with **electrical tape** (un-glued) so the display/ESP32 can still be serviced.
+> **I2C, Servo Pins & Two-Part Harness:** LCD I2C uses default hardware pins **GPIO 21 (SDA)** and **GPIO 22 (SCL)** via `Wire.begin(PIN_LCD_SDA, PIN_LCD_SCL)`. Servos are wired to **GPIO 18 (Pan)** and **GPIO 19 (Tilt)**. **Hot-glue part-side leads directly onto both the ESP32 headers and LCD2004 backpack**, and join the mid-span wire-to-wire extensions with **electrical tape** (un-glued) so the display/ESP32 can still be serviced.
 
 > [!TIP]
 > **I2C Address:** The PCF8574 backpack ships at **0x27** by default. If the display stays blank, try **0x3F** — change `LCD_I2C_ADDR` in `src/esp32/include/config.h`. Pull-up resistors (4.7kΩ to 3.3V) are recommended if the bus cable run exceeds ~20 cm.
