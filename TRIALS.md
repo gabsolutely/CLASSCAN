@@ -60,7 +60,7 @@ The ESP32 was placed on a **breadboard** (not yet soldered). Servos and LCD also
 | Inference during motion | `zone_ready` handshake: ESP32 signals Pi when turret is settled and stationary before inference fires | `servo_controller.h`, `serial_bridge.py`, `main.py` |
 | Each slice = room total | Option B 4-Quadrant Accumulator: each zone count is stored; total = sum of all 4 zones after full cycle | `main.py`, `serial_bridge.py` |
 | Camera upside-down | `CAMERA_FLIP = True` in `config.py`; frame is flipped 180° before inference | `detector.py`, `main.py` |
-| Pan servo on D12 | Remapped to **GPIO 14** (`PIN_PAN = 14`, tilt on GPIO 13, LCD on GPIO 21/22) | `config.h` |
+| Pan servo on D12 | Remapped off boot-strapping D12 (first tested GPIO 14/13, then finalized to **GPIO 18** Pan / **GPIO 19** Tilt; LCD on GPIO 21/22) | `config.h` |
 | Servo too fast → blur | `SERVO_SWEEP_MOVE_MS` 4000 → **8000 ms**; speed 120 → **104** | `config.h` |
 | `NEXT_ZONE` handshake | Pi sends `NEXT_ZONE` command to ESP32 after inference completes; ESP32 advances to next quadrant | `main.cpp`, `serial_bridge.py` |
 | Noise floor (AND cutoff) | Noise cutoff changed from OR to AND (`raw_sum < 0.5 AND peak < 0.025`) to avoid dropping real low-angle detections | `detector.py` |
@@ -96,10 +96,11 @@ The system ran but produced unreliable headcounts due to the four issues above. 
 > Status: Firmware and Pi software updated with all Trial 1 fixes. Awaiting physical run.
 
 Planned configuration:
-- **No perfboard and no 18650 battery / charge-boost modules** — powered from wall 5V PSU via a soft high-current Type-C power cable (+ 5.1kΩ Micro-USB adapter/tap) entering through the `15×10 mm` wall pass-through slot (unused charger hole omitted; rocker switch hole repurposed)
+- **No perfboard, no 18650 battery / charge-boost modules, and no external LDR sensor** — powered from wall 5V PSU via a soft high-current Type-C power cable (+ 5.1kΩ Micro-USB adapter/tap) entering through the `15×10 mm` wall pass-through slot (unused charger hole omitted; rocker switch hole repurposed)
 - **Two-part wiring harness:** ESP32 and LCD2004 part-side terminal wires **hot-glued** directly at the pins/backpacks; mid-span wire-to-wire joints **electrical-taped (not glued)** so components can be disconnected for troubleshooting inside the enclosure
 - **Soft flexible data-carrying Type-C cable** for OV4689 camera so MG90S servos can pan/tilt freely without stiff-cable drag
-- Pan servo on GPIO 14, tilt on GPIO 13, LCD on GPIO 21 (SDA) / GPIO 22 (SCL)
+- **Camera-brightness auto-illumination:** Pi measures grayscale frame luminance (`BRIGHTNESS_DIM_THRESHOLD = 55.0`) and sends `LIGHT_ON` / `LIGHT_OFF` over serial to ESP32 GPIO 25 (`IRLZ44N` MOSFET)
+- Pan servo on **GPIO 18**, tilt on **GPIO 19**, illumination MOSFET on **GPIO 25**, LCD on **GPIO 21 (SDA) / GPIO 22 (SCL)**
 - LCD debugging deferred — dashboard as primary display
 - `MODE = "ZONE_CHECK"` (4-Quadrant Accumulator, Option B)
 - `CAMERA_FLIP = True`

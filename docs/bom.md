@@ -1,11 +1,11 @@
 # CLASSCAN — Bill of Materials (BOM) & Sourcing Specification
 
 **Project:** Intelligent Classroom Headcount Monitoring System  
-**Hardware Revision:** Phase 2 — Trial Build (Nov 2026)  
+**Hardware Revision:** Phase 2 — Trial Build (Dec 2026)  
 **Currency Conversion Baseline:** ~₱56.00 PHP = $1.00 USD  
 
 > [!NOTE]
-> **Hardware Status (Nov 2026):** Core compute (Pi 3B, ESP32, OV4689 camera) is active and integrated. **Battery/charge-boost modules and perfboard are retired** — the unit runs on **tethered 5V wall power** (for 12h+ school-day reliability without battery drop-out). **ESP32 and LCD2004 part-side terminal leads are hot-glued** directly at the pins/backpacks; mid-span wire-to-wire joints are **electrical-taped (not glued)** so wiring can still be opened for troubleshooting. Remaining purchases: **soft data-carrying Type-C cable** (lightweight camera lead for servos), **soft high-current Type-C power cable** (+ Micro-USB 5.1kΩ adapter/tap), and illumination/enclosure finalization.
+> **Hardware Status (Dec 2026):** Core compute (Pi 3B, ESP32, OV4689 camera) is active and integrated. **Battery/charge-boost modules, perfboard, and the external LDR sensor are retired** — the unit runs on **tethered 5V wall power** (for 12h+ school-day reliability without battery drop-out), and illumination switches from live OV4689 camera luminance. **ESP32 and LCD2004 part-side terminal leads are hot-glued** directly at the pins/backpacks; mid-span wire-to-wire joints are **electrical-taped (not glued)** so wiring can still be opened for troubleshooting. Remaining purchases: **soft data-carrying Type-C cable** (lightweight camera lead for servos), **soft high-current Type-C power cable** (+ Micro-USB 5.1kΩ adapter/tap), and illumination/enclosure finalization.
 
 ---
 
@@ -61,11 +61,11 @@
 For electronics specifically, **Makerlab Electronics** and **e-Gizmo** are PH shops worth checking:
 
 1. **Makerlab Electronics** (`makerlab-electronics.com` / Shopee Mall / Lazada Mall):
-   - Proven local stock for authentic MG90S metal-gear servos, IRLZ44N logic-level MOSFETs, ESP32 DevKit V1, and step-up boost converters.
+   - Proven local stock for authentic MG90S metal-gear servos, IRLZ44N logic-level MOSFETs, and ESP32 DevKit V1.
 2. **e-Gizmo Mechatronics Central** (`egizmo.net` / Taft Ave, Manila / Online):
    - Dedicated Philippine robotics and mechatronics distributor. Buying servos and discrete ICs from a dedicated electronics shop often beats open Shopee/Lazada listings for authenticity on servos.
 3. **Local Hardware Supply Stores (Ace Hardware, Handyman, Wilcon, Electrical Wholesalers):**
-   - Ideal for sourcing ABS waterproof junction boxes (150×110×70 mm or larger), cable ties, M3 mounting hardware, and ceiling anchors locally without waiting on shipping.
+   - Ideal for sourcing ABS waterproof junction boxes (174×174×73 mm or larger), cable ties, M3 mounting hardware, and ceiling anchors locally without waiting on shipping.
 
 > [!TIP]
 > **Pre-Ordering Action:** Before ordering the enclosure, physically measure your Raspberry Pi 3B inside its assembled acrylic case (including standoff height and top-mounted 5V fan) to ensure the junction box provides ample headroom for wiring bends and convective airflow.
