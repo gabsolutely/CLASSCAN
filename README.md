@@ -143,10 +143,10 @@ Initial smoke-testing of the software pipeline (`detector.py` with LiteRT/TFLite
 | Component | Status / Purpose |
 |---|---|
 | Raspberry Pi 3B (1GB RAM) | **In hand & running** — Main compute: Raspberry Pi OS Lite (64-bit) + TFLite inference; onboard Wi-Fi + Bluetooth |
-| ESP32 | **Wired & Glued at Terminals** — Physical I/O controller (no perfboard; part leads hot-glued at ESP32 pins, mid-span splices electrical-taped for servicing): servos (GPIO 14 pan, GPIO 13 tilt), illumination (GPIO 25), LCD2004 display (GPIO 21/22), USB serial link to Pi 3B |
+| ESP32 | **Wired & Glued at Terminals** — Physical I/O controller (no perfboard; part leads hot-glued at ESP32 pins, mid-span splices electrical-taped for servicing): servos (GPIO 18 pan, GPIO 19 tilt), illumination (GPIO 25), LCD2004 display (GPIO 21/22), USB serial link to Pi 3B |
 | OV4689 4MP BSI USB Camera Module (UVC, Type-C/A) | **In hand & connected** — Video feed for detection & ambient brightness sensing; ~2×2 cm footprint, ~3 cm tall (uses thin **soft data-carrying Type-C cable** so servos turn cleanly) |
 | Custom illumination LED module (self-built, camera-triggered) | **Procurement** — 2W 5V USB COB LED bar + IRLZ44N MOSFET driver, inline-wired to ESP32 GPIO 25 (no perfboard) |
-| Pan/Tilt Bracket + MG90S Servos | **In hand & active** — Mini ABS pan/tilt bracket kit with MG90S metal-gear servos (Pan on GPIO 14, Tilt on GPIO 13) for dual-axis positioning. |
+| Pan/Tilt Bracket + MG90S Servos | **In hand & active** — Mini ABS pan/tilt bracket kit with MG90S metal-gear servos (Pan on GPIO 18, Tilt on GPIO 19) for dual-axis positioning. |
 | **LCD2004 (I2C, 20×4 character LCD, blue backlight)** | **In hand & active** — 20×4 character LCD with I2C backpack interface (PCF8574, 4 pins: VCC, GND, SDA on GPIO 21, SCL on GPIO 22; backpack leads glued, mid-span wire-to-wire splice taped). |
 | Wall 5V Power + Soft Type-C Cables | **Wall PSU in hand / Soft cables to acquire** — Tethered external 5V ≥3A / 45W USB-C wall adapter + soft high-current Type-C power cable (with 5.1kΩ CC Micro-USB adapter/tap) replacing the retired 18650/boost module. |
 | **Modular Ceiling Enclosure** | **Procurement (Phase 2)** — ABS junction enclosure (174×174×73 mm) mounted to ceiling; `15×10 mm` pass-through slot for wall power cable (replaces unused charger & rocker switch holes). |
@@ -155,7 +155,7 @@ Full itemized BOM, search queries, and pre-purchase verification guide: see [`do
 
 **Current Progress & Open Items:**
 - [x] **Compute & OS:** Raspberry Pi 3B running headless Raspberry Pi OS Lite (64-bit, Trixie) with all dependencies (`ai-edge-litert`, OpenCV, NumPy, PySerial) in acrylic case with active cooling fan (GPIO Pins 4/6); Wi-Fi hardened (power-save disabled via `wifi-powersave-off.service`, cron watchdog `wifi-watchdog.sh` for auto-recovery).
-- [x] **Inference Pipeline:** Core `Detector` implementation verified on hardware; inference execution confirmed working on real test images (33/33 unit tests pass).
+- [x] **Inference Pipeline:** Core `Detector` implementation verified on hardware; inference execution confirmed working on real test images (36/36 unit tests pass).
 - [x] **Logic & Communications:** `ChangeTrigger`, `ZoneReconciler`, `DashboardServer`, and serial bridge modules implemented and unit tested.
 - [x] **Motion-trigger `None`-frame guard (Sept 30, 2026):** `trigger.check()` and `frame.copy()` in `main.py` are now guarded against `None` frames — a missed camera read no longer throws an exception mid-loop or resets the heartbeat counter.
 - [x] **Custom Model Training (Box):** Keras MobileNetV3-Large + 416×416 FPN head detector trained to epoch 60; locked in with 2×2 tiled inference + Soft-NMS (F1=31.8%, MAE=3.84, $r=0.986$).
@@ -217,7 +217,7 @@ Pi 3B loop:
 ## Repository Structure
 
 ```
-├── models/             → TFLite model files (classcan_head_v1.tflite — pending export from epoch-60 checkpoint)
+├── models/             → TFLite model files (classcan_v5_final.tflite primary + fallback/HUD models)
 ├── src/
 │   ├── pi/             → Raspberry Pi 3B core codebase
 │   │   ├── detection/  → detector.py, change_trigger.py, zone_reconciler.py
@@ -230,7 +230,7 @@ Pi 3B loop:
 ├── tests/              → Automated pytest test suite
 ├── docs/               → System boundaries, design rationales, and BOM
 ├── hardware/           → Schematics, wiring diagrams, pinouts
-└── cad/                → 3D-printable dome enclosure design files
+└── CAD/                → Parametric CadQuery enclosure design (174×174×73 mm box, templates & STEP/STL/GLB)
 ```
 
 ## Academic Context

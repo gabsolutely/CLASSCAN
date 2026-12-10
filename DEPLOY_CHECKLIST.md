@@ -2,13 +2,13 @@
 > Operational validation checklist for physical turret bringup and field testing.
 > Work through this list top-to-bottom. Tick each box as you go.
 >
-> **Hardware Status (Nov 2026):** ESP32 & LCD terminals glued (no perfboard) ✔ | Wall 5V power (18650/boost retired) ✔ | Splices electrical-taped ✔ | Enclosure in CAD (`classcan_cad.py`) ✔
+> **Hardware Status (Dec 2026):** ESP32 & LCD terminals glued (no perfboard) ✔ | Wall 5V power (18650/boost retired) ✔ | Camera-brightness illumination (LDR removed) ✔ | Splices electrical-taped ✔ | Enclosure in CAD (`classcan_cad.py`) ✔
 
 ---
 
 ## 0 · Code & Tests (do once, on dev machine)
 
-- [ ] **All 33 unit tests pass** — `python -m pytest tests/ -v`
+- [ ] **All 36 unit tests pass** — `python -m pytest tests/ -v`
 - [ ] **No uncommitted changes** — `git status` is clean
 - [ ] **Push to remote** — `git push origin main` (backup before physical demo)
 
@@ -119,7 +119,7 @@ python scripts/export_to_tflite.py --mode density \
   ```python
   SERIAL_PORT = "/dev/ttyUSB0"   # <- update if different
   ```
-- [ ] Servo mechanism physically attached to pan/tilt bracket (genuine MG90S metal-gear servos) and free to rotate without obstruction (camera routed with **soft data-carrying Type-C cable**)
+- [ ] Servo mechanism physically attached to pan/tilt bracket (genuine MG90S metal-gear servos on **GPIO 18 Pan, GPIO 19 Tilt**) and free to rotate without obstruction (camera routed with **soft data-carrying Type-C cable**)
 - [ ] Illumination LED circuit wired per `hardware/wiring_guide.md` (IRLZ44N logic-level MOSFET on GPIO 25, 5V LED strip, 100Ω gate resistor + 10k pulldown — inline taped/glued at ESP32 terminals)
 - [x] LCD2004 display (20×4 character LCD, PCF8574 I2C backpack) wired to ESP32 (**GPIO 21 SDA, GPIO 22 SCL**, 5V VCC, GND) — part-side glued, mid-span wire-to-wire taped
 
@@ -162,7 +162,7 @@ python main.py
 
 - [ ] **Enclosure integration:** Pi, ESP32, and two-part taped wire harness secured inside the `174×174×73 mm` ABS junction box (no perfboard, no 18650 cell/boost); ESP32 & LCD part-side leads hot-glued, wire-to-wire splices wrapped in electrical tape only.
 - [ ] **Power verification:** External wall PSU (5V ≥3A) feeds soft high-current power cable through the `15×10 mm` pass-through slot (ex-switch cutout) to Pi Micro-USB (via 5.1kΩ CC adapter/tap) and inline 5V servo/LED bus without undervoltage.
-- [ ] **Pan/tilt servos:** Dual-axis bracket platform fitted with verified metal-gear MG90S units (tested under load, 2 spares available)
+- [ ] **Pan/tilt servos:** Dual-axis bracket platform fitted with verified metal-gear MG90S units on GPIO 18 (Pan) / GPIO 19 (Tilt) (tested under load, 2 spares available)
 - [ ] Camera mounted to pan/tilt bracket and pointed at the classroom area of interest
 - [ ] ESP32 connected to Pi via short USB serial cable; reports `{"type":"state","value":"idle"}`
 - [ ] LCD2004 display (I2C 20×4) shows received headcount locally in crisp text on row 2

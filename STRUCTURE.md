@@ -44,15 +44,20 @@ CLASSCAN/
 │       ├── styles.css          ← Dark-mode design system & animations
 │       └── app.js              ← Polling logic, event handlers & UI state
 │
-├── models/                     ← TFLite model files (classcan_density_round4_ep8.tflite + classcan_density_style_aug_ep8.tflite ensemble; mobilenet_v2_ssd fallback)
-├── docs/                       ← Scope, BOM, design docs
-├── cad/                        ← Enclosure CAD files
+├── models/                     ← TFLite model files (classcan_v5_final.tflite primary; ensemble & mobilenet_v2_ssd fallbacks)
+├── docs/                       ← Scope, BOM, calibration, eval instruments, design docs
+├── CAD/                        ← Parametric CadQuery script (classcan_cad.py)
+├── classcan_cad_out/           ← Built STEP/STL/GLB assemblies, 1:1 SVG drill templates & report.txt
 ├── hardware/                   ← Wiring diagrams, pinouts
-├── tests/                      ← Offline unit tests (no hardware needed)
+├── tests/                      ← Offline unit tests (36 tests, no hardware needed)
 │   ├── test_change_trigger.py
 │   ├── test_reconciler.py
 │   ├── test_detector.py
-│   └── test_postprocess.py
+│   ├── test_postprocess.py
+│   ├── test_hardware_verify.py
+│   └── test_serial_bridge.py
+├── TRIALS.md
+├── DEPLOY_CHECKLIST.md
 ├── README.md
 └── ROADMAP.md
 ```
@@ -95,8 +100,7 @@ Enter the Pi's IP address and click **Connect**.
 ## Running Tests (no hardware)
 
 ```bash
-python tests/test_change_trigger.py
-python tests/test_reconciler.py
+python -m pytest tests/ -v
 ```
 
 ---
