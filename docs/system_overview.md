@@ -24,7 +24,7 @@ OV4689 camera → Pi 3B TFLite inference (density ensemble) → headcount
 | Raspberry Pi 3B (1 GB RAM) | Main compute; runs OS, detection, dashboard server |
 | OV4689 4MP BSI USB camera | UVC driver; active at `/dev/video0`; MJPG up to 2688×1520@30fps |
 | ESP32 DevKit | Co-processor; serial JSON protocol; GPIO for servos, LED MOSFET driver, LCD2004 display (I2C, PCF8574) |
-| MG90S servos ×2 | Pan (MG90S 360° continuous, GPIO 14) + Tilt (MG90S 180° positional, GPIO 13) |
+| MG90S servos ×2 | Pan (MG90S 360° continuous, GPIO 18) + Tilt (MG90S 180° positional, GPIO 19) |
 | **LCD2004** (I2C 20×4) | Shows live headcount & zone status (PCF8574 backpack; GPIO 21 SDA / GPIO 22 SCL; addr 0x27) |
 | MOSFET + LEDs | Auto illumination (camera-brightness triggered via Pi): inline wired/glued at ESP32 GPIO 25 (no perfboard) |
 | **Power & Cabling** | Tethered 5V wall PSU (≥3A) via soft USB-C power cable (+ Micro-USB 5.1kΩ adapter/tap) through `15×10 mm` pass-through slot; soft data Type-C camera cable; two-part glued-terminal / taped-splice harness |
@@ -67,7 +67,7 @@ CLASSCAN/
 │   ├── classcan_density_round4_ep8.tflite    ← Ensemble component 1 (weight 0.6)
 │   ├── classcan_density_style_aug_ep8.tflite ← Ensemble component 2 (weight 0.4)
 │   └── mobilenet_v2_ssd_classcan.tflite      ← COCO SSD fallback (smoke-test only)
-├── tests/                       ← 27 unit tests (all hardware-free)
+├── tests/                       ← 36 unit tests (all hardware-free)
 └── scripts/                     ← Training, export, calibration, bench utilities
 ```
 
@@ -179,6 +179,9 @@ Served directly from the Pi on port 8080. No build step required — plain HTML/
 | `ZONE_Q1` … `ZONE_Q4` | Move servo to named quadrant |
 | `STOP_SERVOS` | Stop servo movement |
 | `SET_CENTER` | Stop and set current position as angle reference |
+| `RESCAN` | Reset 4-quadrant accumulator and start a fresh cycle |
+| `LIGHT_ON` / `LIGHT_OFF` | Manually turn GPIO 25 LED illumination ON / OFF |
+| `LIGHT_AUTO` | Return LED illumination to automatic camera-luminance control |
 
 ### Polling
 
@@ -224,11 +227,16 @@ All deployment knobs in one place. Key values:
 | `SERIAL_BAUD` | `115200` | Must match `SERIAL_BAUD` in `esp32/include/config.h` |
 | `DASHBOARD_PORT` | `8080` | Dashboard HTTP port |
 | `CONF_THRESHOLD` | `0.35` | Box detector confidence cutoff (HUD only) |
-| `HEARTBEAT_INTERVAL` | `10.0 s` | Minimum time between forced re-scans |
-| `LOOP_SLEEP` | `0.05 s` | Main loop sleep (~20 Hz frame poll) |
-| `CHANGE_THRESHOLD` | `0.15` | Frame-diff ratio to trigger immediate re-detect |
+| `HEARTBEAT_INTERVAL` | `0.8 s` | Minimum time between forced re-scans in sweep mode |
+| `LOOP_SLEEP` | `0.033 s` | Main loop pacing target (~30 Hz frame poll) |
+| `CHANGE_THRESHOLD` | `0.008` | Frame-diff ratio to trigger immediate re-detect |
 | `MODE` | `"ZONE_CHECK"` | Primary mode: `"ZONE_CHECK"` (Option B 4-Quadrant Accumulator) or `"SWEEP"` |
-| `DENSITY_THRESHOLD` | `0.15` | Per-frame density map noise floor fraction |
+| `DENSITY_THRESHOLD` | `0.15` | Per-frame density map noise floor fraction (legacy v4; `0.0` for v5) |
+| `CAMERA_FLIP` | `True` | Flip captured frames 180° for ceiling-down mount |
+| `AUTO_ILLUMINATION_ENABLED` | `True` | Camera-luminance auto lighting (`LIGHT_ON`/`LIGHT_OFF` to ESP32) |
+| `BRIGHTNESS_DIM_THRESHOLD` | `55.0` | Mean grayscale luma (0–255) threshold to trigger `LIGHT_ON` |
+| `BRIGHTNESS_HYSTERESIS` | `15.0` | Dead-band around `BRIGHTNESS_DIM_THRESHOLD` preventing flicker |
+| `BRIGHTNESS_MIN_HOLD_S` | `10.0 s` | Minimum hold interval between automatic illumination changes |
 
 ---
 
@@ -264,14 +272,16 @@ python main.py --mock --mock-count 8
 python -m pytest tests/ -v
 ```
 
-27 tests, all hardware-free (cv2 and ai_edge_litert are mocked):
+36 tests, all hardware-free (cv2, serial, and ai_edge_litert are mocked):
 
 | File | What it covers |
 |---|---|
 | `test_detector.py` | `Detector` init, detect, zone counting, capture failure |
 | `test_postprocess.py` | NMS and Soft-NMS correctness |
 | `test_change_trigger.py` | Frame-diff trigger logic |
-| `test_reconciler.py` | Zone-count reconciliation |
+| `test_reconciler.py` | Zone-count reconciliation, hysteresis, capacity clipping |
+| `test_hardware_verify.py` | Hardware verification helper routines in mock mode |
+| `test_serial_bridge.py` | `SerialBridge` mock mode, `send_light()`, inbound `light`/`zone_ready` parsing |
 
 ---
 

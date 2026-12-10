@@ -57,19 +57,19 @@ The classroom is divided into four spatial quadrants:
 4. If a quadrant is misaligned, update the coordinate lookup table in `src/esp32/include/servo_controller.h`:
    ```cpp
    static const ZoneEntry ZONE_TABLE[] = {
-       {"Q1",   0, 35},  // {Zone Name, Pan Degrees, Tilt Degrees}
-       {"Q2",  60, 35},
-       {"Q3", 120, 25},
-       {"Q4", 180, 25},
+       {"Q1",  75, 35},   // {Zone Name, Pan Continuous Speed, Tilt Angle Deg}
+       {"Q2", 105, 35},
+       {"Q3", 105, 25},
+       {"Q4",  75, 25},
    };
    ```
 5. Update the corresponding zone dictionary in `src/pi/config.py`:
    ```python
    ZONE_POSITIONS = {
-       "Q1": (0,   35),
-       "Q2": (60,  35),
-       "Q3": (120, 25),
-       "Q4": (180, 25),
+       "Q1": (0,   30),
+       "Q2": (90,  30),
+       "Q3": (180, 30),
+       "Q4": (270, 30),
    }
    ```
 6. Re-flash the ESP32 via `pio run -t upload` and restart the Pi service.
@@ -109,7 +109,7 @@ The `ChangeTrigger` module computes the normalized mean absolute difference betw
 ### Calibration Steps:
 1. In `src/pi/config.py`, locate the change threshold constant:
    ```python
-   CHANGE_THRESHOLD = 0.15  # Default: 15% normalized mean frame difference
+   CHANGE_THRESHOLD = 0.008  # Default: 0.8% normalized mean frame difference
    ```
 2. **Sensitivity Guidelines:**
    - **Decrease threshold (`0.08 – 0.12`):** Increases sensitivity. Use if subtle student movements or single-person entry is missed.
