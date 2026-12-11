@@ -788,7 +788,7 @@ PIN_TABLE = [
     "  CAMERA CABLE       -> OV4689 USB Type-C <-> Pi USB-A via thin SOFT DATA-CARRYING Type-C cable",
     "                        (must have D+/D- data lines + soft silicone jacket so servos don't stall)",
     "  Pi USB <-> ESP32   -> short USB serial cable (115200 baud JSON data + ESP32 logic power)",
-    "  ESP32 GPIO14 / 13  -> pan servo signal (GPIO14) / tilt servo signal (GPIO13) [glued @ ESP32]",
+    "  ESP32 GPIO18 / 19  -> pan servo signal (GPIO18) / tilt servo signal (GPIO19) [glued @ ESP32]",
     "  ESP32 GPIO25       -> inline IRLZ44N MOSFET (100 ohm gate, 10k pulldown) for LED strip",
     "  ESP32 GPIO21 / 22  -> LCD2004 SDA / SCL (4.7k to 3.3V) + 5V VCC + GND [glued @ LCD & ESP32]",
     "  TWO-PART WIRES     -> part-side leads HOT-GLUED at ESP32/LCD terminals; wire-to-wire mid-span",
