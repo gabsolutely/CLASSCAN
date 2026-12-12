@@ -393,10 +393,15 @@ def main():
     motion_active_until  = 0.0
     initial_infer_queued = False
     latest_density_map   = None  # last density map from AI worker, forwarded to dashboard
+    _prev_lcd_sig        = None
 
     try:
         while True:
             loop_start_time = time.time()
+            admin_state = dashboard.get_admin_state()
+            detection_paused = bool(admin_state.get("pause_detection", False))
+            if detection_paused:
+                _wd_last_inference = time.time()
             # 2. Grab Frame — only process if a genuinely new frame arrived from sensor.
             # ThreadedCamera.frame_count increments on each new capture; comparing it
             # here avoids pushing duplicate frames at 30Hz to a 15 FPS camera, which
@@ -458,7 +463,7 @@ def main():
                     ready_zone = mock_quadrants[_mock_q_idx]
                     main._mock_q_idx = (_mock_q_idx + 1) % len(mock_quadrants)
 
-            if frame is not None and worker_idle:
+            if frame is not None and worker_idle and not detection_paused:
                 if cfg.MODE == "ZONE_CHECK":
                     if ready_zone is not None:
                         last_check_time = time.time()
@@ -518,16 +523,42 @@ def main():
                         print(f"[CLASSCAN][TrialLog] Cycle done: Total={last_count} | {zone_counts}")
                     except Exception as _le:
                         print(f"[CLASSCAN][TrialLog] Write error: {_le}")
-                serial_bridge.send_zones(zone_counts, last_count, active=just_completed_zone)
+                if admin_state.get("count_mode") != "manual":
+                    serial_bridge.send_zones(zone_counts, last_count, active=just_completed_zone)
                 serial_bridge.send_command("NEXT_ZONE")
                 print(f"[CLASSCAN][ZoneAccumulator] Scanned {just_completed_zone} -> Zone: {zone_counts[just_completed_zone]} | Total: {last_count}")
             elif cfg.MODE == "SWEEP" and new_count != last_count:
                 last_count = new_count
-                serial_bridge.send_count(last_count)
+                if admin_state.get("count_mode") != "manual":
+                    serial_bridge.send_count(last_count)
                 print(f"[CLASSCAN] Headcount updated -> {last_count}")
 
-            # Cap boxes to last_count (top-N by confidence) so visual never shows
-            # more boxes than the reported headcount.
+            # Resolve public count/zones (AI auto vs admin manual override)
+            if admin_state.get("count_mode") == "manual":
+                effective_count = int(admin_state.get("manual_count", 0))
+                manual_zones = admin_state.get("manual_zones")
+                effective_zones = dict(manual_zones) if isinstance(manual_zones, dict) else zone_counts
+            else:
+                effective_count = last_count
+                effective_zones = zone_counts
+
+            # Sync ESP32 LCD when manual override changes or when returning to auto
+            _lcd_sig = (
+                admin_state.get("count_mode"),
+                effective_count,
+                tuple(sorted(effective_zones.items())) if isinstance(effective_zones, dict) else None,
+            )
+            if _lcd_sig != _prev_lcd_sig:
+                _was_manual = _prev_lcd_sig is not None and _prev_lcd_sig[0] == "manual"
+                _is_manual = admin_state.get("count_mode") == "manual"
+                if _prev_lcd_sig is not None and (_is_manual or _was_manual):
+                    if cfg.MODE == "ZONE_CHECK" and effective_zones:
+                        serial_bridge.send_zones(effective_zones, effective_count)
+                    else:
+                        serial_bridge.send_count(effective_count)
+                _prev_lcd_sig = _lcd_sig
+
+            # Cap boxes to last_count (top-N by confidence) only when Boxes mode is Auto
             if detections and last_count > 0 and len(detections) > last_count:
                 detections = sorted(detections, key=lambda d: d["score"], reverse=True)[:last_count]
 
@@ -565,12 +596,22 @@ def main():
                 else:
                     display_frame = frame
 
-                # Detections are already in upright space (matching display_frame)
-                display_detections = detections
+                # Provide clean unannotated upright frame to private admin box editor (/stream_raw)
+                dashboard.set_raw_frame(display_frame)
+
+                # Choose detections for public stream: Auto AI vs Published Manual Boxes
+                # (admin draft_boxes are NEVER used here until published!)
+                if admin_state.get("boxes_mode") == "manual":
+                    display_detections = [
+                        {"box": tuple(b), "score": 1.0, "label": "head"}
+                        for b in admin_state.get("published_boxes", [])
+                    ]
+                else:
+                    display_detections = detections
 
                 annotated_frame = draw_hud_overlay(
                     display_frame, display_detections, fps=current_fps, mode_str=cfg.MODE,
-                    source_tag=source_tag, count=last_count,
+                    source_tag=source_tag, count=effective_count,
                 )
 
                 pan_pct = serial_bridge.get_pan_pct()
@@ -578,11 +619,11 @@ def main():
                 quadrant = min(4, max(1, int(pan_pct // 25) + 1))
 
                 dashboard.push(
-                    count=last_count,
+                    count=effective_count,
                     frame=annotated_frame,
                     fps=current_fps,
                     top_conf=top_conf,
-                    zones=zone_counts,
+                    zones=effective_zones,
                     mode=cfg.MODE,
                     motion=motion_active,
                     watchdog=watchdog_status,
@@ -593,15 +634,33 @@ def main():
                     scan_zone=current_scan_zone,
                     scan_pending=zone_inference_pending,
                     cycle_complete=cycle_complete,
+                    brightness=frame_brightness,
                 )
                 if cycle_complete:
                     cycle_complete = False
                     _zones_scanned_this_cycle.clear()
 
             # 7. Handle Inbound Dashboard Commands
-            cmd = dashboard.poll_command()
-            if cmd: 
+            while (cmd := dashboard.poll_command()) is not None:
                 print(f"[CLASSCAN] Command received from dashboard: {cmd}")
+                if isinstance(cmd, dict):
+                    ctype = cmd.get("type")
+                    if ctype == "servo":
+                        serial_bridge.send_servo_speed(
+                            cmd.get("pan", 90),
+                            tilt=cmd.get("tilt", 30),
+                            duration_ms=cmd.get("duration_ms", 0),
+                        )
+                    elif ctype == "servo_angle":
+                        serial_bridge.send_servo_angle(
+                            cmd.get("pan_angle", 90),
+                            tilt_angle=cmd.get("tilt_angle", 30),
+                            speed=cmd.get("speed", 155),
+                        )
+                    elif ctype == "sync_manual_count":
+                        _prev_lcd_sig = None
+                    continue
+
                 if cmd == "LIGHT_ON":
                     manual_light_override = True
                     _send_light(serial_bridge, True)
@@ -614,11 +673,11 @@ def main():
                     serial_bridge.send_command(cmd)
                 if cmd == "MODE_SWEEP":
                     cfg.MODE = "SWEEP"
-                    serial_bridge.send_count(last_count)
+                    serial_bridge.send_count(effective_count)
                 elif cmd == "MODE_ZONE":
                     cfg.MODE = "ZONE_CHECK"
-                    if zone_counts:
-                        serial_bridge.send_zones(zone_counts, last_count)
+                    if effective_zones:
+                        serial_bridge.send_zones(effective_zones, effective_count)
                 elif cmd == "RESCAN":
                     for _zk in accumulated_zones:
                         accumulated_zones[_zk] = 0
