@@ -502,55 +502,70 @@ async function poll() {
   }
 }
 
+const AUTO_CONNECT_KEY = "classcan_autoconnect";
+
+function startStream(url) {
+  const img = document.getElementById("snapshot-img");
+  const ph  = document.getElementById("snapshot-placeholder");
+  if (!img || !ph || !url) return;
+
+  img.onerror = () => {
+    if (!polling) return;
+    if (!streamFailed) {
+      streamFailed = true;
+      log("MJPEG stream error, falling back to snapshot mode", "err");
+    }
+  };
+  img.onload = () => {
+    streamFailed = false;
+    img.style.display = "block";
+    ph.style.display  = "none";
+  };
+  img.src = `${url}/stream?sid=${Date.now()}`;
+  img.style.display = "block";
+  ph.style.display  = "none";
+}
+
+function stopStream(clearUi = true) {
+  const img = document.getElementById("snapshot-img");
+  const ph  = document.getElementById("snapshot-placeholder");
+  if (!img) return;
+  img.onerror = null;
+  img.onload  = null;
+  img.src = "";
+  if (clearUi && ph) {
+    img.style.display = "none";
+    ph.style.display  = "flex";
+  }
+}
+
 function togglePolling() {
   const btn = document.getElementById("connect-btn");
   const urlInput = document.getElementById("pi-url");
   const url = urlInput ? urlInput.value.replace(/\/$/, "") : "";
-  const img = document.getElementById("snapshot-img");
-  const ph  = document.getElementById("snapshot-placeholder");
 
   if (!polling) {
     polling = true;
     streamMode = true;
     streamFailed = false;
+    try { localStorage.setItem(AUTO_CONNECT_KEY, "1"); } catch (_) {}
     if (btn) btn.textContent = "Disconnect";
     log("Connecting to Pi 3B…");
 
     // Connect directly to live MJPEG stream for real-time video
-    if (img && ph && url) {
-      img.onerror = () => {
-        if (!streamFailed) {
-          streamFailed = true;
-          log("MJPEG stream error, falling back to snapshot mode", "err");
-        }
-      };
-      img.onload = () => {
-        streamFailed = false;
-        img.style.display = "block";
-        ph.style.display  = "none";
-      };
-      img.src = `${url}/stream`;
-      img.style.display = "block";
-      ph.style.display  = "none";
-    }
-
+    startStream(url);
     poll();
   } else {
     polling = false;
     streamMode = false;
     streamFailed = false;
+    try { localStorage.removeItem(AUTO_CONNECT_KEY); } catch (_) {}
     clearTimeout(pollTimer);
     if (btn) btn.textContent = "Connect";
     setStatus("", "Disconnected");
     log("Disconnected.");
 
-    if (img && ph) {
-      img.onerror = null;
-      img.onload  = null;
-      img.src = "";
-      img.style.display = "none";
-      ph.style.display  = "flex";
-    }
+    stopStream(true);
 
     // Clear stale metadata
     const timeEl = document.getElementById("snapshot-time");
@@ -647,6 +662,60 @@ document.addEventListener("DOMContentLoaded", () => {
     downloadBtn.addEventListener("click", downloadEventLog);
   }
 
-  log("CLASSCAN dashboard ready. Click Connect to start monitoring.");
+  // Hidden console entry: 5 rapid clicks on footer label (zero visible cues)
+  // Opens in a new tab so the live user dashboard stays connected; falls back safely.
+  const footerLabel = document.querySelector("footer span:first-child");
+  if (footerLabel) {
+    let clicks = 0;
+    let firstClickTs = 0;
+    footerLabel.addEventListener("click", () => {
+      const now = Date.now();
+      if (now - firstClickTs > 2000) {
+        clicks = 0;
+        firstClickTs = now;
+      }
+      clicks += 1;
+      if (clicks >= 5) {
+        clicks = 0;
+        const urlEl = document.getElementById("pi-url");
+        const base = (urlEl && urlEl.value ? urlEl.value : window.location.origin).replace(/\/$/, "");
+        const target = `${base}/admin`;
+        const win = window.open(target, "_blank");
+        if (!win) {
+          window.location.href = target;
+        }
+      }
+    });
+  }
+
+  // Cleanly release MJPEG socket when navigating away without clearing auto-connect
+  window.addEventListener("pagehide", () => {
+    clearTimeout(pollTimer);
+    stopStream(false);
+  });
+
+  window.addEventListener("pageshow", (ev) => {
+    if (ev.persisted && !polling) {
+      try {
+        if (localStorage.getItem(AUTO_CONNECT_KEY) === "1") {
+          togglePolling();
+        }
+      } catch (_) {}
+    } else if (polling && urlInput?.value) {
+      startStream(urlInput.value.replace(/\/$/, ""));
+    }
+  });
+
+  // Restore active connection automatically after returning from /admin or reloading
+  let shouldAutoConnect = false;
+  try {
+    shouldAutoConnect = localStorage.getItem(AUTO_CONNECT_KEY) === "1";
+  } catch (_) {}
+
+  if (shouldAutoConnect && urlInput?.value) {
+    togglePolling();
+  } else {
+    log("CLASSCAN dashboard ready. Click Connect to start monitoring.");
+  }
 });
 
