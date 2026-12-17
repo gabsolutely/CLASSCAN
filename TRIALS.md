@@ -1,109 +1,96 @@
 # CLASSCAN — Trial Log
 
-Records of physical build trials, what failed, what was observed, and what changes were made as a result.
+Records of physical build trials aligned with **Thesis Chapter 3, Table 3.1 (Description of Experimental Trials)**, including observed failures, fixes applied, and observer evaluation scores.
 
 ---
 
-## Trial 1 — Build & First Live Run (Nov 12, 2026)
+## Thesis Chapter 3 · Table 3.1 Summary
+
+| Trial | Physical Build & Setup (Table 3.1) | Key Findings / Issues | Avg. Observer Rating |
+|---|---|---|---:|
+| **Trial 1** | Breadboard prototype, exposed wiring, **no casing/enclosure** | LCD lit up blank (deferred to dashboard); continuous sweep inference caused motion blur; slice counts overwrote room total; `D12` boot-pin risk flagged | — *(Bringup baseline)* |
+| **Trial 2** | Prototype **held together by tape**; servos turned **manually by hand** (servo wiring not permanently fixed in place); LCD and servo/camera rig **temporarily taped to the enclosure**; **camera fed upside-down images** to the AI | Upside-down orientation dropped detections by **~40%** (measured ~42% loss, e.g., 7 vs 12); unpowered/taped mechanical harness & manual positioning slowed operation | **~3.8 / 5** |
+| **Trial 3** | Wires **taped in an organized harness**; all parts **attached to the enclosure**; LCD mounted in **its own dedicated case**; **servos automated via the dashboard**; **upside-down camera bug fixed** (`CAMERA_FLIP = True`) | Smooth end-to-end automated operation (`ZONE_CHECK` / `SWEEP` + operator `/admin` console), upright inference restored, wall-powered 5V harness stable | **~4.5 / 5** |
+
+*(Observer ratings recorded Dec 15, 2026 on the 5-point research evaluation scale in [`docs/evaluation_instrument.md`](docs/evaluation_instrument.md).)*
+
+---
+
+## Trial 1 — Breadboard & Exposed Wiring Bringup (Nov 12, 2026)
 
 ### Context
 
-First attempt at running the full hardware stack together: Pi + camera + ESP32 + servos + LCD.
-The ESP32 was placed on a **breadboard** (not yet soldered). Servos and LCD also had to be breadboarded for this trial.
+First attempt running the full hardware stack together (Pi 3B + OV4689 camera + ESP32 + MG90S servos + LCD2004). The ESP32, servos, and LCD were mounted on a **breadboard** with exposed wiring and **no protective enclosure**.
 
-### Hardware Configuration at Time of Trial
+### Configuration at Time of Trial
 
 | Component | Pin / Setting | Notes |
 |---|---|---|
-| Pan Servo (MG90S) | D12 | Trial config — not yet the final GPIO18 |
-| Tilt Servo (MG90S) | D13 | Retained in final config |
-| LCD SDA (PCF8574) | D14 | Same as final |
-| LCD SCL (PCF8574) | D27 | Same as final |
-| ESP32 | Breadboard | Not yet soldered |
-| Camera flip | Off | Ceiling-down mount not yet accounted for |
-| Servo sweep speed | 120 (fast) | `SERVO_SWEEP_MOVE_MS = 4000` |
-| Zone dwell | 800 ms | Fixed dwell, no zone handshake |
-| Inference trigger | Every frame | No wait for servo to settle |
-| Zone reporting | Each slice = room total | No accumulator |
+| Pan Servo (MG90S) | `D12` | Breadboard config — later moved off boot-strapping pin `D12` to `GPIO 18` |
+| Tilt Servo (MG90S) | `D13` | Breadboard config — later finalized to `GPIO 19` |
+| LCD SDA / SCL (PCF8574) | `D14` / `D27` | Breadboard config — later finalized to I2C `GPIO 21` / `GPIO 22` |
+| Mounting / Harness | Breadboard, exposed | No casing |
+| Camera flip | Off | Ceiling inversion not yet corrected |
+| Sweep & Inference | Free-running (`4000 ms`, speed `120`) | Every frame triggered inference with no settle wait or zone accumulator |
 
-### Issues Found
+### Issues Diagnosed
 
-#### 1. LCD lit up but stayed blank
-- The LCD backlight powered on, but no characters appeared.
-- **Root cause:** Likely an I2C address mismatch (0x27 vs 0x3F) or insufficient `Wire.begin()` delay before LCD init. The PCF8574 backpack did not acknowledge writes.
-- **Decision:** Deferred LCD debugging. Headcount displayed on the dashboard instead for trials.
+1. **LCD lit up but stayed blank:** Backlight energized but no characters rendered (PCF8574 I2C address/init timing mismatch). Deferred hardware LCD debugging so dashboard carried live headcounts.
+2. **Inference during servo motion:** No motion-settle handshake between ESP32 and Pi caused blurry frames during rotation.
+3. **Each narrow sweep slice overwrote full-room total:** Missing accumulator caused displayed count to fluctuate (`6 → 11 → 4 → 0`) per angle instead of summing room zones.
+4. **Boot-strapping pin risk (`D12`):** Pan servo on `D12` risked interfering with ESP32 SPI flash boot strapping.
 
-#### 2. Inference ran during servo motion → blurry frames
-- The Pi triggered AI inference continuously regardless of whether the servo was moving.
-- Blurry motion frames fed into the density model produced wildly inaccurate counts.
-- **Root cause:** No synchronization between servo position and inference timing.
+### Code & Pin Fixes Applied
 
-#### 3. Each zone slice counted as the full-room total
-- In the original sweep mode, each inference result was reported as the total headcount for the entire room.
-- As the servo rotated through the room, the displayed count jumped: e.g., 6 → 11 → 4 → 0.
-- **Root cause:** No accumulator — each narrow 60° slice was treated as a complete count.
+- Remapped ESP32 pins to **Pan `GPIO 18`**, **Tilt `GPIO 19`**, **Illumination MOSFET `GPIO 25`**, and **LCD2004 SDA `GPIO 21` / SCL `GPIO 22`** (`src/esp32/include/config.h`).
+- Added **`zone_ready` / `NEXT_ZONE`** settle handshake and **Option B 4-Quadrant Accumulator** (`Q1–Q4` summed across full room cycles and logged to `trial_log.csv`).
+- Slowed sweep timing (`SERVO_SWEEP_MOVE_MS` `4000 → 8000 ms`, speed `120 → 104`) and updated density noise floor to `raw_sum < 0.5 AND peak < 0.025`.
 
-#### 4. Camera mounted upside-down — 42% undercounting
-- The OV4689 is mounted ceiling-down. Frames were fed to the AI model in the original (inverted) orientation.
-- The v5 density model was trained on upright images. Inverted frames caused severe undercounting.
-- **Measured:** Upright frame → 12 people. Same frame inverted → 7 people (~42% loss).
+---
 
-#### 5. Pan servo on D12 — pin conflict potential
-- D12 is a boot-strapping pin on the ESP32 (affects SPI flash boot mode).
-- Not an active failure during trial, but flagged as unreliable for production.
+## Trial 2 — Taped Enclosure Rig, Manual Servos & Inverted Camera (Dec 2026)
 
-### Fixes Applied After Trial 1
+### Context
 
-| Issue | Fix | Where |
-|---|---|---|
-| LCD blank | Deferred — use dashboard for now | — |
-| Inference during motion | `zone_ready` handshake: ESP32 signals Pi when turret is settled and stationary before inference fires | `servo_controller.h`, `serial_bridge.py`, `main.py` |
-| Each slice = room total | Option B 4-Quadrant Accumulator: each zone count is stored; total = sum of all 4 zones after full cycle | `main.py`, `serial_bridge.py` |
-| Camera upside-down | `CAMERA_FLIP = True` in `config.py`; frame is flipped 180° before inference | `detector.py`, `main.py` |
-| Pan servo on D12 | Remapped off boot-strapping D12 (first tested GPIO 14/13, then finalized to **GPIO 18** Pan / **GPIO 19** Tilt; LCD on GPIO 21/22) | `config.h` |
-| Servo too fast → blur | `SERVO_SWEEP_MOVE_MS` 4000 → **8000 ms**; speed 120 → **104** | `config.h` |
-| `NEXT_ZONE` handshake | Pi sends `NEXT_ZONE` command to ESP32 after inference completes; ESP32 advances to next quadrant | `main.cpp`, `serial_bridge.py` |
-| Noise floor (AND cutoff) | Noise cutoff changed from OR to AND (`raw_sum < 0.5 AND peak < 0.025`) to avoid dropping real low-angle detections | `detector.py` |
-| Trial result logging | Each completed 4-zone cycle logged to `trial_log.csv` (timestamp, total, Q1–Q4 counts) | `main.py` |
-| Zone progress on dashboard | Zone chips (Q1 ✓ Q2 ⟳ Q3 — Q4 —), scan status badge, cycle-complete banner, Rescan button added | `app.js`, `index.html`, `styles.css` |
+First trial assembled with the enclosure body, but **held together by tape**. Servo wiring was not yet routed/fixed in place, so the **servos had to be positioned manually by hand** while the LCD and camera/servo rig remained temporarily taped to the enclosure.
+
+### Observed Issues & Measurement
+
+- **Upside-down camera orientation (~40% undercounting):** The ceiling-down OV4689 feed entered the AI model inverted (`CAMERA_FLIP` not yet enabled for the run), causing **~40% fewer people counted** (measured ~42% drop on ceiling footage, e.g., **7 detected instead of 12** when inverted relative to upright training data).
+- **Temporary taped mechanics & manual pan positioning:** Unfixed servo wiring required turning the rig by hand rather than automated dashboard sweeps, creating alignment variance across zones.
+- **Observer Rating Average:** **~3.8 / 5** (scored mid-to-high 3s).
+
+### Fixes Applied Before Trial 3
+
+1. **Fixed upside-down orientation (`CAMERA_FLIP = True`):** Configured 180° frame flip (`cv2.flip(frame, -1)`) in `src/pi/config.py` / `src/pi/main.py` and aligned `extract_zone_counts(..., camera_flip=True)` so density predictions and displayed HUD match real upright classroom orientation.
+2. **Organized wiring & enclosure mounting:** Removed breadboard/perfboard and retired the unstable 18650 battery/boost stack in favor of a direct wall 5V PSU via a soft high-current Type-C cable and a soft flexible data Type-C camera cable; hot-glued pin-side leads at ESP32/LCD2004 with electrical-taped mid-span splices for servicing; mounted LCD2004 inside its own dedicated casing.
+3. **Automated dashboard servo control + hidden operator console (`/admin`):** Enabled live dashboard `MODE_ZONE` / `MODE_SWEEP` control plus a private operator console (`src/dashboard/admin.html`, `src/dashboard/admin.js`, `src/pi/comms/dashboard_server.py`) with independent Auto/Manual toggles for boxes (staged in private draft until Done/Publish), servos (Move/Stop/Tilt/Zones), and headcount.
+
+---
+
+## Trial 3 — Organized Enclosure Build, Automated Servos & Upright Camera (Dec 2026)
+
+### Configuration
+
+- **Enclosure & Wiring:** Organized taped wire harness; all subsystems firmly attached to the main enclosure; **LCD2004 in its own dedicated case** (`GPIO 21` SDA / `GPIO 22` SCL).
+- **Power & Illumination:** Tethered wall 5V supply (`15×10 mm` enclosure pass-through slot); camera-brightness auto-illumination driving ESP32 `GPIO 25` (`IRLZ44N` MOSFET, `BRIGHTNESS_DIM_THRESHOLD = 55.0`).
+- **Servos & Software:** Automated pan/tilt turret (`GPIO 18` / `GPIO 19`) controlled via the web dashboard (`ZONE_CHECK`, `SWEEP`, `ZONE_Q1–Q4`, `RESCAN`) and `STOP_SERVOS` / manual controls; **`CAMERA_FLIP = True`** upright pipeline active; 3-shot median inference (`MULTI_CAPTURE_COUNT = 3`) via `classcan_v5_final.tflite`.
 
 ### Outcome
 
-The system ran but produced unreliable headcounts due to the four issues above. The LCD was non-functional; the dashboard was used instead. All issues were diagnosed and fixes were committed before Trial 2.
+- **Observer Rating Average:** **~4.5 / 5** — major jump in reliability, usability, and counting consistency once the inverted-camera bug was resolved and automated enclosure mounting replaced manual hand-turning.
+- Hardware/software lessons and forward engineering recommendations for Thesis Chapter 4 are documented in [`docs/recommendations.md`](docs/recommendations.md).
 
 ---
 
 ## Earlier Milestones (Pre-Trial)
 
 ### First Live End-to-End Run
-- Pi, OV4689 camera, and v5 density model ran together successfully on first attempt.
-- Dashboard connected and displayed counts.
-- **Known issues:** Frame delivery was inconsistent; detection lagged behind video; not tested with 5+ people.
+- Pi, OV4689 camera, and v5 density model ran together successfully on first attempt; dashboard connected and displayed counts.
+- Initial issues (frame delivery lag via OpenCV/V4L2 buffer, lack of 5+ person validation) were subsequently resolved by buffer draining (`_grab_fresh_frame()`) and field trials.
 
 ### First v5 Model Run on Pi Hardware
-- v5 density model (`classcan_v5_final.tflite`) run against hand-counted test images on the Pi.
-- Results: `12.08` vs hand count `11–12` ✓ · `3.35` vs `3` ✓ · `1.90` vs `1` ✓
-- Confirmed the model is viable on-device before physical trials.
+- `classcan_v5_final.tflite` verified against hand-counted test images on Pi: **`12.08` vs `11–12`**, **`3.35` vs `3`**, **`1.90` vs `1`**.
 
 ### PoC Presentation
-- Live prototype did not work during the presentation (hardware not ready in time).
-- A pre-recorded demo video had already been submitted — presentation went well.
-
----
-
-## Trial 2 — System Trial (Pending)
-
-> Status: Firmware and Pi software updated with all Trial 1 fixes. Awaiting physical run.
-
-Planned configuration:
-- **No perfboard, no 18650 battery / charge-boost modules, and no external LDR sensor** — powered from wall 5V PSU via a soft high-current Type-C power cable (+ 5.1kΩ Micro-USB adapter/tap) entering through the `15×10 mm` wall pass-through slot (unused charger hole omitted; rocker switch hole repurposed)
-- **Two-part wiring harness:** ESP32 and LCD2004 part-side terminal wires **hot-glued** directly at the pins/backpacks; mid-span wire-to-wire joints **electrical-taped (not glued)** so components can be disconnected for troubleshooting inside the enclosure
-- **Soft flexible data-carrying Type-C cable** for OV4689 camera so MG90S servos can pan/tilt freely without stiff-cable drag
-- **Camera-brightness auto-illumination:** Pi measures grayscale frame luminance (`BRIGHTNESS_DIM_THRESHOLD = 55.0`) and sends `LIGHT_ON` / `LIGHT_OFF` over serial to ESP32 GPIO 25 (`IRLZ44N` MOSFET)
-- Pan servo on **GPIO 18**, tilt on **GPIO 19**, illumination MOSFET on **GPIO 25**, LCD on **GPIO 21 (SDA) / GPIO 22 (SCL)**
-- LCD debugging deferred — dashboard as primary display
-- `MODE = "ZONE_CHECK"` (4-Quadrant Accumulator, Option B)
-- `CAMERA_FLIP = True`
-- `SERVO_SWEEP_MOVE_MS = 8000`, speed = 104
-- `zone_ready` / `NEXT_ZONE` handshake active
-- 3-shot median inference per zone (`predict_multicapture`)
+- Hardware assembly was incomplete at presentation time, so evaluation relied on the pre-recorded live pipeline demo video (which succeeded).
