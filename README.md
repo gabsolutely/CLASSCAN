@@ -5,7 +5,7 @@ A ceiling-mounted smart camera turret that automatically detects and counts peop
 
 ### __WORK IN PROGRESS, ACTIVELY CHANGING__
 
-**Status:** **PoC validated; actively progressing in Phase 2 (hardware integration).** Full vision pipeline (Raspberry Pi 3B + OV4689 camera + density model + dashboard server + threaded inference worker) confirmed operational on target hardware. **Final AI model: `classcan_v5_final.tflite`** (MobileNetV3-Large density-map regression) achieves **MAE=1.47, Pearson r=0.86, within ±2=72%** on a 5-clip leave-one-session-out holdout (356 frames), outperforming previous baseline models across all clips. Phase 2 hardware integration is underway: ESP32 co-processor integration, dual-axis pan/tilt servos, LCD2004 status display, camera-triggered illumination, and modular enclosure. Local connectivity (USB gadget mode RNDIS, direct ethernet, and local Wi-Fi hotspot) is fully operational.
+**Status:** **Trials 1–3 field builds completed (Dec 15, 2026); Trial 3 achieved ~4.5/5 observer rating (up from ~3.8/5 in Trial 2).** Full vision pipeline (Raspberry Pi 3B + OV4689 camera + `classcan_v5_final.tflite` density model + dashboard server + threaded inference worker) confirmed operational on hardware (`MAE=1.47, Pearson r=0.86, within ±2=72%` on holdout clips). Phase 2 hardware integration completed with wall 5V power, organized enclosure harness, dedicated LCD2004 housing, automated dashboard servo control (`ZONE_CHECK`/`SWEEP` + hidden `/admin` operator console), camera-triggered illumination, and upright orientation correction (`CAMERA_FLIP = True`). See [`TRIALS.md`](TRIALS.md) and [`docs/recommendations.md`](docs/recommendations.md).
 
 ---
 
@@ -155,7 +155,7 @@ Full itemized BOM, search queries, and pre-purchase verification guide: see [`do
 
 **Current Progress & Open Items:**
 - [x] **Compute & OS:** Raspberry Pi 3B running headless Raspberry Pi OS Lite (64-bit, Trixie) with all dependencies (`ai-edge-litert`, OpenCV, NumPy, PySerial) in acrylic case with active cooling fan (GPIO Pins 4/6); Wi-Fi hardened (power-save disabled via `wifi-powersave-off.service`, cron watchdog `wifi-watchdog.sh` for auto-recovery).
-- [x] **Inference Pipeline:** Core `Detector` implementation verified on hardware; inference execution confirmed working on real test images (36/36 unit tests pass).
+- [x] **Inference Pipeline:** Core `Detector` implementation verified on hardware; inference execution confirmed working on real test images (42/42 unit tests pass).
 - [x] **Logic & Communications:** `ChangeTrigger`, `ZoneReconciler`, `DashboardServer`, and serial bridge modules implemented and unit tested.
 - [x] **Motion-trigger `None`-frame guard (Sept 30, 2026):** `trigger.check()` and `frame.copy()` in `main.py` are now guarded against `None` frames — a missed camera read no longer throws an exception mid-loop or resets the heartbeat counter.
 - [x] **Custom Model Training (Box):** Keras MobileNetV3-Large + 416×416 FPN head detector trained to epoch 60; locked in with 2×2 tiled inference + Soft-NMS (F1=31.8%, MAE=3.84, $r=0.986$).
@@ -178,7 +178,8 @@ Full itemized BOM, search queries, and pre-purchase verification guide: see [`do
 - [x] **ESP32 Serial Integration (Phase 2):** Headcount output and zone synchronization integrated via ESP32 serial bridge; `zone_ready` settle handshake and `NEXT_ZONE` commands operational.
 - [ ] **Illumination Module (Phase 2):** 2W COB LED bar + IRLZ44N MOSFET circuit wired to ESP32 GPIO 25 (driven by Pi camera brightness).
 - [x] **Turret & Quadrant Calibration (Phase 2):** Option B 4-Quadrant Accumulator implemented — sequential Q1–Q4 quadrant scanning with stationary settle handshake and 3-shot median filtering.
-- [x] **4-Quadrant Accumulator & Dashboard Integration (Nov 2026):** Option B implemented — full-room scan across Q1–Q4 with active zone indicators, scan status badges, cycle-complete notifications, Rescan button, and `trial_log.csv` logging.
+- [x] **4-Quadrant Accumulator & Dashboard Integration (Nov–Dec 2026):** Option B implemented — full-room scan across Q1–Q4 with active zone indicators, scan status badges, cycle-complete notifications, Rescan button, `trial_log.csv` logging, and hidden `/admin` operator console (draft box staging, servo control, Auto/Manual overrides).
+- [x] **Physical Trials 1–3 Completed (Dec 15, 2026):** Progressed from breadboard bringup (Trial 1) → taped temporary rig with manual servos and inverted camera (~3.8/5) → organized enclosure harness, dedicated LCD housing, automated dashboard servos, and fixed upright feed (~4.5/5). See [`TRIALS.md`](TRIALS.md) and [`docs/recommendations.md`](docs/recommendations.md).
 - [ ] **Full-System Benchmarking:** Record end-to-end latency, temperature, and detection accuracy under live classroom conditions.
 
 ---

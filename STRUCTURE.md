@@ -40,16 +40,20 @@ CLASSCAN/
 │   │       └── main.cpp        ← Firmware entry point & state loops
 │   │
 │   └── dashboard/              ← Laptop monitoring dashboard
-│       ├── index.html          ← Semantic markup & layout structure
+│       ├── index.html          ← Semantic markup & layout structure (public user view)
 │       ├── styles.css          ← Dark-mode design system & animations
-│       └── app.js              ← Polling logic, event handlers & UI state
+│       ├── app.js              ← Polling logic, event handlers & UI state
+│       ├── admin.html          ← Hidden operator console (/admin)
+│       └── admin.js            ← Staged draft boxes, servo jog, manual count overrides
 │
+├── .gemini/skills/classcan/SKILL.md ← Gemini CLI project skill guide
 ├── models/                     ← TFLite model files (classcan_v5_final.tflite primary; ensemble & mobilenet_v2_ssd fallbacks)
-├── docs/                       ← Scope, BOM, calibration, eval instruments, design docs
+├── docs/                       ← Scope, BOM, calibration, eval instruments, recommendations, design docs
 ├── CAD/                        ← Parametric CadQuery script (classcan_cad.py)
 ├── classcan_cad_out/           ← Built STEP/STL/GLB assemblies, 1:1 SVG drill templates & report.txt
 ├── hardware/                   ← Wiring diagrams, pinouts
-├── tests/                      ← Offline unit tests (36 tests, no hardware needed)
+├── tests/                      ← Offline unit tests (42 tests, no hardware needed)
+│   ├── test_admin_dashboard.py
 │   ├── test_change_trigger.py
 │   ├── test_reconciler.py
 │   ├── test_detector.py

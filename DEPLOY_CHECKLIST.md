@@ -8,7 +8,7 @@
 
 ## 0 · Code & Tests (do once, on dev machine)
 
-- [ ] **All 36 unit tests pass** — `python -m pytest tests/ -v`
+- [x] **All 42 unit tests pass** — `python -m pytest tests/ -v`
 - [ ] **No uncommitted changes** — `git status` is clean
 - [ ] **Push to remote** — `git push origin main` (backup before physical demo)
 
