@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLASSCAN — Operator Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .admin-main {
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px 28px 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.95fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) {
+      .admin-main { grid-template-columns: 1fr; padding: 16px; }
+    }
+    .admin-col { display: flex; flex-direction: column; gap: 16px; }
+    .admin-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+    }
+    .admin-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .admin-card-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .seg-toggle {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .seg-btn.active-auto {
+      background: rgba(59, 130, 246, 0.22);
+      color: #93c5fd;
+    }
+    .seg-btn.active-manual {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fcd34d;
+    }
+    .admin-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .badge.draft {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+    }
+    .badge.synced {
+      border-color: rgba(34, 197, 94, 0.4);
+      background: rgba(34, 197, 94, 0.12);
+      color: #86efac;
+    }
+    .abtn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: var(--transition);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .abtn:hover { border-color: rgba(255,255,255,0.22); background: #202a3d; }
+    .abtn:active { transform: scale(0.98); }
+    .abtn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .abtn.primary:hover { background: #2563eb; }
+    .abtn.success {
+      background: #16a34a;
+      border-color: #22c55e;
+      color: #fff;
+    }
+    .abtn.success:hover { background: #15803d; }
+    .abtn.danger {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+    .abtn.danger:hover { background: rgba(239, 68, 68, 0.3); }
+    .abtn.warn {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.42);
+      color: #fcd34d;
+    }
+    .abtn.active {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.22);
+      color: #bfdbfe;
+    }
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #05070b;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      user-select: none;
+    }
+    .stage-wrap img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      display: block;
+      pointer-events: none;
+    }
+    .stage-wrap canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .stage-legend {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+    .legend-items { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+    .dot-swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .btn-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .count-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .count-input {
+      width: 96px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 1.5rem;
+      font-weight: 700;
+      text-align: center;
+      padding: 6px 8px;
+    }
+    .zone-inputs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .zone-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+    .zone-box input {
+      width: 100%;
+      background: transparent;
+      border: 0;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 1rem;
+      font-weight: 700;
+      outline: none;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .mono-val {
+      font-family: var(--mono);
+      color: var(--text);
+      min-width: 48px;
+      text-align: right;
+    }
+    .info-banner {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      line-height: 1.4;
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.25);
+      color: #bfdbfe;
+    }
+    .info-banner.warn {
+      background: rgba(245, 158, 11, 0.1);
+      border-color: rgba(245, 158, 11, 0.3);
+      color: #fde68a;
+    }
+    .mini-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .mini-stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+    .mini-stat-label { font-size: 0.68rem; color: var(--text-muted); text-transform: uppercase; }
+    .mini-stat-val { font-family: var(--mono); font-size: 0.92rem; font-weight: 700; margin-top: 2px; }
+    .admin-log {
+      font-family: var(--mono);
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      max-height: 140px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🛠</div>
+      <div>
+        <div class="logo-name">CLASSCAN · Console</div>
+        <div class="logo-sub">Trial Choreographer &amp; Manual Override</div>
+      </div>
+    </div>
+
+    <div class="admin-header-right">
+      <span id="draft-sync-badge" class="badge synced">Synced · Live</span>
+      <span id="conn-badge" class="badge">Connecting…</span>
+      <button id="btn-publish-all" class="abtn success" title="Publish draft boxes & match manual count">✓ Done (Publish All)</button>
+      <button id="btn-reset-auto" class="abtn warn">↺ All Auto</button>
+      <a href="/" class="abtn">← User View</a>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <!-- Left Column: Box Editor + Telemetry -->
+    <div class="admin-col">
+      <section class="admin-card">
+        <div class="admin-card-head">
+          <div>
+            <div class="admin-card-title">Detection Boxes (Staged Until Done)</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span id="box-count-pill" class="badge">Draft: 0 · Published: 0</span>
+            <div class="seg-toggle" role="group" aria-label="Boxes Mode">
+              <button id="boxes-mode-auto" class="seg-btn active-auto" type="button">Auto AI</button>
+              <button id="boxes-mode-manual" class="seg-btn" type="button">Manual</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-wrap" id="stage-wrap">
+          <img id="raw-feed" alt="Clean camera stream" />
+          <canvas id="box-canvas"></canvas>
+        </div>
+
+        <div class="stage-legend">
+          <div class="legend-items">
+            <span><span class="dot-swatch" style="background:#f59e0b;"></span>Draft (hidden from users)</span>
+            <span><span class="dot-swatch" style="background:#22c55e;"></span>Published (visible when Manual)</span>
+            <span><span class="dot-swatch" style="background:#3b82f6;"></span>Selected (drag to move / Del)</span>
+          </div>
+          <span id="stage-hint">Drag to draw box · Click to select &amp; move</span>
+        </div>
+
+        <div id="boxes-mode-note" class="info-banner">
+          Boxes Mode is <strong>AUTO</strong>: public feed shows AI detections. Any boxes you draw here stay private in Draft until you click <strong>Done / Publish Boxes</strong>.
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-publish-boxes" class="abtn success" type="button">✓ Done · Publish Boxes</button>
+          <button id="btn-undo-box" class="abtn" type="button">↶ Undo</button>
+          <button id="btn-del-box" class="abtn" type="button">✕ Delete Selected</button>
+          <button id="btn-clear-draft" class="abtn danger" type="button">Clear Draft</button>
+          <button id="btn-discard-draft" class="abtn" type="button">Revert Draft to Published</button>
+          <button id="btn-pause-ai" class="abtn" type="button">⏸ Pause AI</button>
+        </div>
+      </section>
+
+      <section class="admin-card">
+        <div class="admin-card-head">
+          <div class="admin-card-title">Live Telemetry &amp; Console Log</div>
+          <span id="telemetry-ts" class="mono-val" style="font-size:0.78rem;">--:--:--</span>
+        </div>
+        <div class="mini-stats">
+          <div class="mini-stat">
+            <div class="mini-stat-label">Public Count / Mode</div>
+            <div class="mini-stat-val" id="stat-public">0 · ZONE_CHECK</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">Turret Position</div>
+            <div class="mini-stat-val" id="stat-turret">50% · Q2</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">FPS / Scene Luma</div>
+            <div class="mini-stat-val" id="stat-health">0.0 FPS · —</div>
+          </div>
+        </div>
+        <div id="admin-log" class="admin-log" style="margin-top:12px;"></div>
+      </section>
+    </div>
+
+    <!-- Right Column: Count + Servos + Illumination -->
+    <div class="admin-col">
+      <!-- Count Control -->
+      <section class="admin-card">
+        <div class="admin-card-head">
+          <div class="admin-card-title">Headcount &amp; Zone Override</div>
+          <div class="seg-toggle" role="group" aria-label="Count Mode">
+            <button id="count-mode-auto" class="seg-btn active-auto" type="button">Auto AI</button>
+            <button id="count-mode-manual" class="seg-btn" type="button">Manual</button>
+          </div>
+        </div>
+
+        <div class="count-row">
+          <button id="cnt-m5" class="abtn" type="button">-5</button>
+          <button id="cnt-m1" class="abtn" type="button">-1</button>
+          <input id="manual-count-input" class="count-input" type="number" min="0" max="200" value="0" />
+          <button id="cnt-p1" class="abtn" type="button">+1</button>
+          <button id="cnt-p5" class="abtn" type="button">+5</button>
+          <button id="cnt-apply" class="abtn primary" type="button">Apply</button>
+        </div>
+
+        <div class="btn-row">
+          <button id="cnt-match-draft" class="abtn" type="button">Match Draft Boxes (0)</button>
+          <button id="cnt-match-pub" class="abtn" type="button">Match Published (0)</button>
+          <button id="cnt-split-zones" class="abtn" type="button">Split Total → Q1–Q4</button>
+          <button id="cnt-clear-zones" class="abtn" type="button">Use AI Zones</button>
+        </div>
+
+        <div class="zone-inputs">
+          <label class="zone-box">Q1 <input id="zone-q1" type="number" min="0" value="0" /></label>
+          <label class="zone-box">Q2 <input id="zone-q2" type="number" min="0" value="0" /></label>
+          <label class="zone-box">Q3 <input id="zone-q3" type="number" min="0" value="0" /></label>
+          <label class="zone-box">Q4 <input id="zone-q4" type="number" min="0" value="0" /></label>
+        </div>
+        <div class="btn-row">
+          <button id="zones-apply" class="abtn" type="button">Apply Manual Q1–Q4 + Total</button>
+        </div>
+      </section>
+
+      <!-- Servo Control -->
+      <section class="admin-card">
+        <div class="admin-card-head">
+          <div class="admin-card-title">Servos (Move / Stop / Auto)</div>
+          <div class="seg-toggle" role="group" aria-label="Servo Mode">
+            <button id="servo-mode-auto" class="seg-btn active-auto" type="button">Auto</button>
+            <button id="servo-mode-manual" class="seg-btn" type="button">Manual</button>
+          </div>
+        </div>
+
+        <div class="btn-grid-3">
+          <button id="servo-pan-left" class="abtn" type="button">◀ Pan Left</button>
+          <button id="servo-stop" class="abtn danger" type="button">■ STOP SERVOS</button>
+          <button id="servo-pan-right" class="abtn" type="button">Pan Right ▶</button>
+        </div>
+
+        <div class="slider-row">
+          <span>Pan Speed</span>
+          <input id="servo-speed" type="range" min="4" max="35" value="14" />
+          <span id="servo-speed-val" class="mono-val">14</span>
+        </div>
+
+        <div class="slider-row">
+          <span>Tilt Angle</span>
+          <input id="servo-tilt" type="range" min="0" max="180" value="30" />
+          <span id="servo-tilt-val" class="mono-val">30°</span>
+        </div>
+
+        <div class="btn-row">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--text-muted);cursor:pointer;">
+            <input id="servo-pulse-mode" type="checkbox" checked />
+            Safe Pulse Jog (auto-stop after 400 ms)
+          </label>
+        </div>
+
+        <div class="btn-grid-4" style="margin-top:12px;">
+          <button class="abtn zone-jump" data-cmd="ZONE_Q1" type="button">Q1</button>
+          <button class="abtn zone-jump" data-cmd="ZONE_Q2" type="button">Q2</button>
+          <button class="abtn zone-jump" data-cmd="ZONE_Q3" type="button">Q3</button>
+          <button class="abtn zone-jump" data-cmd="ZONE_Q4" type="button">Q4</button>
+        </div>
+
+        <div class="btn-row">
+          <button id="servo-center" class="abtn" type="button">⌖ Set Center</button>
+          <button id="servo-auto-zone" class="abtn" type="button">Auto: Zone Check</button>
+          <button id="servo-auto-sweep" class="abtn" type="button">Auto: Continuous Sweep</button>
+          <button id="servo-rescan" class="abtn" type="button">↻ Rescan Zones</button>
+        </div>
+      </section>
+
+      <!-- Illumination & Quick Checks -->
+      <section class="admin-card">
+        <div class="admin-card-head">
+          <div class="admin-card-title">Illumination &amp; Watchdog</div>
+          <span id="light-status-badge" class="badge">Light: AUTO</span>
+        </div>
+        <div class="btn-grid-3">
+          <button id="light-auto" class="abtn" type="button">Light Auto</button>
+          <button id="light-on" class="abtn" type="button">Force ON</button>
+          <button id="light-off" class="abtn" type="button">Force OFF</button>
+        </div>
+        <div class="btn-row" id="wd-alerts-box" style="font-size:0.76rem;color:var(--text-muted);">
+          Watchdog nominal.
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="admin.js"></script>
+</body>
+</html>
