@@ -23,10 +23,10 @@
 
 ## 1 · Model Files  _(Raspberry Pi — `models/` directory)_
 
-> Without the ensemble `.tflite` files the system falls back to COCO SSD which badly undercounts.
+> Without the density `.tflite` file (`classcan_v5_final.tflite` primary) the system falls back to COCO SSD which badly undercounts.
 
-- [ ] `models/classcan_density_round4_ep8.tflite` — **present on Pi** (~13 MB)
-- [ ] `models/classcan_density_style_aug_ep8.tflite` — **present on Pi** (~13 MB)
+- [ ] `models/classcan_v5_final.tflite` — **present on Pi** (primary v5 single-model density detector)
+- [ ] `models/classcan_density_round4_ep8.tflite` / `models/classcan_density_style_aug_ep8.tflite` — optional v4 ensemble fallbacks (~13 MB each)
 - [ ] `models/mobilenet_v2_ssd_classcan.tflite` — present as smoke-test fallback (already committed)
 - [ ] Verify both ensemble files load:
   ```bash
@@ -160,7 +160,8 @@ python main.py
 
 ## 6 · Physical Integration Check
 
-- [ ] **Enclosure integration:** Pi, ESP32, and two-part taped wire harness secured inside the `174×174×73 mm` ABS junction box (no perfboard, no 18650 cell/boost); ESP32 & LCD part-side leads hot-glued, wire-to-wire splices wrapped in electrical tape only.
+- [x] **Enclosure integration (Trial 3):** Pi, ESP32, and organized two-part taped wire harness attached inside the `174×174×73 mm` ABS junction box (no perfboard, no 18650 cell/boost); ESP32 & LCD part-side leads hot-glued, wire-to-wire splices wrapped in electrical tape; LCD2004 housed in its own dedicated case; `CAMERA_FLIP = True` active for ceiling mount.
+- [ ] **Hidden operator console (`/admin`):** Confirm `/admin` (or 5 rapid clicks on the dashboard footer title) loads cleanly in a separate tab without disconnecting `/` and stages draft boxes until **Done · Publish Boxes** is clicked.
 - [ ] **Power verification:** External wall PSU (5V ≥3A) feeds soft high-current power cable through the `15×10 mm` pass-through slot (ex-switch cutout) to Pi Micro-USB (via 5.1kΩ CC adapter/tap) and inline 5V servo/LED bus without undervoltage.
 - [ ] **Pan/tilt servos:** Dual-axis bracket platform fitted with verified metal-gear MG90S units on GPIO 18 (Pan) / GPIO 19 (Tilt) (tested under load, 2 spares available)
 - [ ] Camera mounted to pan/tilt bracket and pointed at the classroom area of interest

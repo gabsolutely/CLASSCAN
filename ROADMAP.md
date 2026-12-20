@@ -141,9 +141,9 @@ Prove the core detection pipeline works end-to-end on target hardware:
 - [ ] **Camera startup config wiring:** Confirm `set_camera_config.sh` baseline and `quirks=128` (`/etc/modprobe.d/uvcvideo.conf`) are applied on every boot via `setup/startup.py`.
 - [x] **Frame delivery + lag (FIXED Sept 24, 2026):** Root cause identified: OpenCV/V4L2 internal frame buffer queues stale frames during slow TFLite inference. Fix: `_grab_fresh_frame()` in `detector.py` drains buffer via `cap.grab()` loop then `cap.retrieve()` for only the freshest frame.
 - [x] **Threaded inference architecture (Oct 9, 2026):** Decouples TFLite ensemble inference from frame capture + MJPEG streaming. `InferenceWorker` daemon thread; per-subsystem watchdog monitor.
-- [ ] **Pi v5 output validation:** Confirm `classcan_v5_final.tflite` counts on Pi match Colab counts.
+- [x] **Pi v5 output validation:** Confirmed `classcan_v5_final.tflite` counts on Pi (`12.08 vs 11–12`, `3.35 vs 3`, `1.90 vs 1`).
 - [ ] **Empty-room false-positive test:** Hard-negative crops (595 items) missing from Drive — locate and re-run. v5 not yet tested on empty/clutter-only frames.
-- [ ] **Validate at 5+ people:** AI detection not yet tested with real classroom occupancy.
+- [x] **Physical Trials 1–3 & multi-person validation (Dec 15, 2026):** Completed Trials 1–3 (Table 3.1): Trial 2 (taped enclosure, manual servos, upside-down feed) averaged **~3.8/5**; Trial 3 (organized harness, dedicated LCD case, automated dashboard servos, `CAMERA_FLIP = True` fixing ~40% orientation loss) averaged **~4.5/5**. See `TRIALS.md`.
 
 ## Full-System Integration & Optimization Pillars
 
@@ -207,9 +207,9 @@ Prove the core detection pipeline works end-to-end on target hardware:
 | OV4689 4MP BSI USB Camera (UVC, Type-C/A) | **✅ In hand & active at /dev/video0** (exposure baseline configured; upgrading to **soft data Type-C cable** so servos turn cleanly) |
 | Illumination Module (2W COB LED + IRLZ44N) | **Circuit designed** (5V COB LED bar, IRLZ44N gate pulldown, inline MOSFET driver on GPIO 25 without perfboard, triggered by Pi camera brightness) |
 | Pan/Tilt Bracket + MG90S Servos | **✅ In hand** (mini ABS bracket kit; MG90S metal-gear servos for dual-axis sweep) |
-| **LCD2004 (I2C, 20×4 character LCD)** | **✅ In hand (Terminals glued)** (20×4 character LCD with PCF8574 I2C backpack; part-side leads glued, mid-span taped) |
-| Power: Wall 5V PSU + Soft Type-C Cables | **Wall PSU in hand / Soft cables pending** (18650 battery & boost modules retired; tethered 5V wall PSU via soft Type-C cable through `15×10 mm` pass-through slot) |
-| **Modular Ceiling Enclosure** | **Procurement (Phase 2)** (174×174×73 mm ABS junction enclosure; `15×10 mm` power entry slot replaces unused charger & rocker switch holes) |
+| **LCD2004 (I2C, 20×4 character LCD)** | **✅ Mounted in Dedicated Case** (20×4 character LCD with PCF8574 I2C backpack; part-side leads glued, mid-span taped; Trial 3 dedicated enclosure) |
+| Power: Wall 5V PSU + Soft Type-C Cables | **✅ Active (Trial 3)** (18650 battery & boost modules retired; tethered 5V wall PSU via soft Type-C cable through `15×10 mm` pass-through slot) |
+| **Modular Ceiling Enclosure** | **✅ Assembled (Trials 2–3)** (174×174×73 mm ABS junction enclosure; organized taped harness & all parts secured in Trial 3; `15×10 mm` power entry slot) |
 
 ---
 

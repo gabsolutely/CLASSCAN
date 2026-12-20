@@ -133,7 +133,7 @@ Initial smoke-testing of the software pipeline (`detector.py` with LiteRT/TFLite
 - **AI/Model Side Status:** `classcan_v5_final.tflite` is the current final model (MAE=1.47, corr=0.86, leave-one-out on 356 real frames). Remaining gates before calling AI final: Pi output matches Colab counts, empty-room false-positive test (hard-negative crops missing from Drive — need to be located), Pi speed/heat check.
 - **Camera:** OV4689 live at `/dev/video0`. Known-good baseline: `auto_exposure=1, exposure=500, gain=192, brightness=64, gamma=300, saturation=100, white_balance_automatic=0, white_balance_temperature~4600`. Color desaturation issue appears resolved on deployed hardware. Camera startup config (`set_camera_config.sh` + `quirks=128` via `/etc/modprobe.d/uvcvideo.conf`) must be confirmed wired into `setup/startup.py` for every boot.
 - **Frame delivery + inference lag:** **Resolved (Sept 24, 2026).** Root cause: OpenCV/V4L2 internal ring buffer queues frames during slow TFLite inference; `cap.read()` returned the oldest buffered (stale) frame rather than the latest live frame. Fix: `_grab_fresh_frame()` in `detector.py` drains the buffer via repeated `cap.grab()` calls (cheap — no pixel decode) then does a single `cap.retrieve()` to get only the newest frame.
-- **5+ people validation:** AI detection not yet tested with real classroom occupancy (5+ people).
+- **Multi-person & Physical Trials 1–3 Validation (Dec 15, 2026):** Completed Trials 1–3 per Thesis Table 3.1 (12-person orientation test and classroom trials: Trial 2 averaged **~3.8 / 5** with manual servos & upside-down feed; Trial 3 averaged **~4.5 / 5** after organized harness, dedicated LCD case, automated servos, and `CAMERA_FLIP = True`). See [`TRIALS.md`](TRIALS.md).
 - **Single-Camera Blind Spots:** By design, a sweeping turret observes one sector at a time. Zone-occupancy reflects the latest quadrant scan rather than continuous instantaneous truth — handled via change-triggered re-scans and reconciler consistency checks. An intentional, honestly-scoped limitation.
 
 ---
@@ -147,9 +147,9 @@ Initial smoke-testing of the software pipeline (`detector.py` with LiteRT/TFLite
 | OV4689 4MP BSI USB Camera Module (UVC, Type-C/A) | **In hand & connected** — Video feed for detection & ambient brightness sensing; ~2×2 cm footprint, ~3 cm tall (uses thin **soft data-carrying Type-C cable** so servos turn cleanly) |
 | Custom illumination LED module (self-built, camera-triggered) | **Procurement** — 2W 5V USB COB LED bar + IRLZ44N MOSFET driver, inline-wired to ESP32 GPIO 25 (no perfboard) |
 | Pan/Tilt Bracket + MG90S Servos | **In hand & active** — Mini ABS pan/tilt bracket kit with MG90S metal-gear servos (Pan on GPIO 18, Tilt on GPIO 19) for dual-axis positioning. |
-| **LCD2004 (I2C, 20×4 character LCD, blue backlight)** | **In hand & active** — 20×4 character LCD with I2C backpack interface (PCF8574, 4 pins: VCC, GND, SDA on GPIO 21, SCL on GPIO 22; backpack leads glued, mid-span wire-to-wire splice taped). |
-| Wall 5V Power + Soft Type-C Cables | **Wall PSU in hand / Soft cables to acquire** — Tethered external 5V ≥3A / 45W USB-C wall adapter + soft high-current Type-C power cable (with 5.1kΩ CC Micro-USB adapter/tap) replacing the retired 18650/boost module. |
-| **Modular Ceiling Enclosure** | **Procurement (Phase 2)** — ABS junction enclosure (174×174×73 mm) mounted to ceiling; `15×10 mm` pass-through slot for wall power cable (replaces unused charger & rocker switch holes). |
+| **LCD2004 (I2C, 20×4 character LCD, blue backlight)** | **In hand & cased (Trial 3)** — 20×4 character LCD with I2C backpack interface (PCF8574, SDA on GPIO 21, SCL on GPIO 22; backpack leads glued, mid-span wire-to-wire splice taped, mounted in its own dedicated case). |
+| Wall 5V Power + Soft Type-C Cables | **Active (Trial 3)** — Tethered external 5V ≥3A / 45W USB-C wall adapter + soft high-current Type-C power cable (with 5.1kΩ CC Micro-USB adapter/tap) replacing the retired 18650/boost module. |
+| **Modular Ceiling Enclosure** | **Assembled (Trial 3)** — ABS junction enclosure (174×174×73 mm) with all parts attached and `15×10 mm` pass-through slot for wall power cable (replaces unused charger & rocker switch holes). |
 
 Full itemized BOM, search queries, and pre-purchase verification guide: see [`docs/bom.md`](docs/bom.md).
 
@@ -174,7 +174,7 @@ Full itemized BOM, search queries, and pre-purchase verification guide: see [`do
 - [x] **Wi-Fi Hotspot (Oct 7, 2026):** `hotspot.sh` turns Pi wlan0 into standalone AP (SSID `CLASSCAN`, Pi IP `192.168.20.1`). One-shot and persistent modes. Documented in `docs/direct_connection.md` Option C.
 - [x] **Pi v5 Output Validation:** Confirmed `classcan_v5_final.tflite` counts on Pi hardware (test runs: 12.08 vs 11–12, 3.35 vs 3, 1.90 vs 1).
 - [ ] **Empty-Room False-Positive Test:** Hard-negative crops (595 items) missing from Drive — locate and re-run. v5 not yet tested on empty/clutter-only frames.
-- [ ] **5+ People Validation:** AI detection not yet tested with real classroom occupancy.
+- [x] **Multi-Person & Field Trials 1–3 Validation (Dec 15, 2026):** Completed Trials 1–3 (~3.8/5 Trial 2 → ~4.5/5 Trial 3); see [`TRIALS.md`](TRIALS.md) and [`docs/recommendations.md`](docs/recommendations.md).
 - [x] **ESP32 Serial Integration (Phase 2):** Headcount output and zone synchronization integrated via ESP32 serial bridge; `zone_ready` settle handshake and `NEXT_ZONE` commands operational.
 - [ ] **Illumination Module (Phase 2):** 2W COB LED bar + IRLZ44N MOSFET circuit wired to ESP32 GPIO 25 (driven by Pi camera brightness).
 - [x] **Turret & Quadrant Calibration (Phase 2):** Option B 4-Quadrant Accumulator implemented — sequential Q1–Q4 quadrant scanning with stationary settle handshake and 3-shot median filtering.
