@@ -214,8 +214,8 @@ OV4689 camera **is in hand and confirmed functional** at `/dev/video0` (MJPG up 
 | **TFLite float32 export (density model)** | ✅ **Done** | `classcan_density_v4` → 13.77 MB float32 TFLite, confirmed **702.3 ms/frame** on Pi 3B via `ai_edge_litert`. Int8 deferred (XNNPack bilinear incompatibility). |
 | Camera color/white-balance calibration | ✅ **Done** | Color desaturation appears resolved on deployed hardware. Known-good baseline confirmed with `set_camera_config.sh`. |
 | First live frame → TFLite density inference | ✅ **Done** | Full pipeline (Pi + OV4689 + 3-way ensemble) confirmed working end-to-end. **(Sept 23, 2026)** |
-| Single student — PCU-D classroom | ⚠️ **Pending** | Next milestone: validate at 5+ people. |
-| Full class (seated, fluorescent) | ⚠️ **Pending** | — |
+| Single student — PCU-D classroom | ✅ **Done** | Verified across Trial 1–3 bringup runs (`1.90` vs `1`) |
+| Full class / Field Trials 1–3 | ✅ **Done (Dec 15, 2026)** | Completed Trials 1–3 per Thesis Table 3.1: Trial 2 avg **~3.8 / 5** (upside-down bug caused ~40% loss), Trial 3 avg **~4.5 / 5** (`CAMERA_FLIP = True`, automated dashboard servos). See `TRIALS.md`. |
 
 ---
 

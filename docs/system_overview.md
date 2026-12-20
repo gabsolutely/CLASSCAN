@@ -57,17 +57,20 @@ CLASSCAN/
 │   │       ├── wifi-powersave-off.service   ← systemd: keeps Wi-Fi from sleeping
 │   │       └── wifi-watchdog.sh             ← cron: cycles wlan0 / reboots on connectivity loss
 │   ├── dashboard/
-│   │   ├── index.html           ← Dashboard UI
+│   │   ├── index.html           ← Public dashboard UI
 │   │   ├── styles.css
-│   │   └── app.js               ← Polling client, command send, zone display
+│   │   ├── app.js               ← Polling client, command send, zone display, auto-reconnect
+│   │   ├── admin.html           ← Hidden operator console (/admin)
+│   │   └── admin.js             ← Staged draft boxes, servo jog, manual count overrides
 │   └── esp32/
 │       ├── src/main.cpp         ← Firmware: serial rx, servo control, LCD2004 display (I2C), LED driver
 │       └── include/config.h     ← GPIO pins, timing constants
 ├── models/
-│   ├── classcan_density_round4_ep8.tflite    ← Ensemble component 1 (weight 0.6)
-│   ├── classcan_density_style_aug_ep8.tflite ← Ensemble component 2 (weight 0.4)
+│   ├── classcan_v5_final.tflite              ← Primary v5 density model (MAE=1.47, r=0.86)
+│   ├── classcan_density_round4_ep8.tflite    ← Prior v4 ensemble component 1 (weight 0.6)
+│   ├── classcan_density_style_aug_ep8.tflite ← Prior v4 ensemble component 2 (weight 0.4)
 │   └── mobilenet_v2_ssd_classcan.tflite      ← COCO SSD fallback (smoke-test only)
-├── tests/                       ← 36 unit tests (all hardware-free)
+├── tests/                       ← 42 unit tests (all hardware-free)
 └── scripts/                     ← Training, export, calibration, bench utilities
 ```
 
@@ -165,10 +168,14 @@ Served directly from the Pi on port 8080. No build step required — plain HTML/
 
 | Route | Description |
 |---|---|
-| `GET /` or `/index.html` | Dashboard UI |
-| `GET /status` | JSON: `{count, fps, top_conf, timestamp, snapshot (b64), zones, mode, motion, pan_pct, pan_moving, quadrant, scan_zone, scan_pending, cycle_complete, heatmap, watchdog}` |
-| `GET /stream` | Multipart MJPEG live video stream |
-| `POST /command` | JSON body `{command: "..."}` → queued to main loop |
+| `GET /` or `/index.html` | Public Dashboard UI (zero visible admin links) |
+| `GET /status` | Public JSON: `{count, fps, top_conf, timestamp, snapshot (b64), zones, mode, motion, pan_pct, pan_moving, quadrant, scan_zone, scan_pending, cycle_complete, brightness, heatmap, watchdog}` |
+| `GET /stream` | Public Multipart MJPEG live video stream (draws AI boxes or published manual boxes) |
+| `POST /command` | JSON `{command: "..."}` or structured `{servo: {pan, tilt, duration_ms}}` / `{servo_angle: ...}` → queued to main loop |
+| `GET /admin` or `/admin.html` | Hidden operator console (also accessible via 5 rapid clicks on footer label) |
+| `GET /admin/state` | Private admin JSON: `{admin, telemetry, raw_snapshot}` including unpublished `draft_boxes` |
+| `GET /stream_raw` | Clean upright MJPEG feed (no HUD boxes) for interactive draft box placement |
+| `POST /admin/config` | Updates `draft_boxes`, `publish_boxes` (Done), `discard_draft`, `boxes_mode`, `count_mode`, `manual_count`, `manual_zones`, `servo_mode`, `pause_detection`, `reset_all_auto` |
 
 ### Commands accepted via POST /command
 
@@ -272,10 +279,11 @@ python main.py --mock --mock-count 8
 python -m pytest tests/ -v
 ```
 
-36 tests, all hardware-free (cv2, serial, and ai_edge_litert are mocked):
+42 tests, all hardware-free (cv2, serial, and ai_edge_litert are mocked):
 
 | File | What it covers |
 |---|---|
+| `test_admin_dashboard.py` | Hidden `/admin` routes, draft box isolation until publish, Auto/Manual toggles, servo queueing, concurrent streams |
 | `test_detector.py` | `Detector` init, detect, zone counting, capture failure |
 | `test_postprocess.py` | NMS and Soft-NMS correctness |
 | `test_change_trigger.py` | Frame-diff trigger logic |
