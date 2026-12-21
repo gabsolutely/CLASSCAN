@@ -6,12 +6,18 @@ Place trained and exported `.tflite` model files here.
 
 ---
 
-### PRIMARY: classcan_v5_final.tflite <- **DEPLOY THIS** (v5 Final Model)
+### PRIMARY: `classcan_v5_final.tflite` ← **DEPLOY THIS** (v5 Final Single Model)
 
-> **Two TFLite files are required.** The previous single classcan_density_float32.tflite approach is superseded.  
-> The final adopted model is a **weighted ensemble** of two checkpoints evaluated with **different preprocessing geometries**.
+- Single self-contained float32 TFLite model (fixed MobileNetV3 double-scaling bug, near-zero output init, frozen BN, Count L1 + EMA, real-frame augmentation).
+- Holdout result: **MAE = 1.47, r = 0.86, within ±2 = 72%** on 5-clip leave-one-session-out validation (356 frames).
 
-#### Ensemble components:
+---
+
+### LEGACY ENSEMBLE (Superseded by `classcan_v5_final.tflite`)
+
+> Prior to v5, the adopted baseline used a **weighted ensemble** of two checkpoints evaluated with **different preprocessing geometries**. Kept for reference/fallback only.
+
+#### Legacy ensemble components:
 
 | File | Checkpoint | Eval preprocessing | Ensemble weight |
 |---|---|---|:---:|
