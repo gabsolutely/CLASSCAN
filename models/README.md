@@ -28,13 +28,13 @@ Both models share the same architecture: MobileNetV3-Large backbone + progressiv
 
 #### Export commands:
 
-\\ash
+```bash
 # Export round 4 epoch 8 (letterbox model):
 python scripts/export_to_tflite.py --mode density --weights path/to/classcan_density_v4_round4_ft_epoch8.weights.h5 --output models/classcan_density_round4_ep8.tflite --quant float32
 
 # Export style-aug epoch 8 (stretch model):
 python scripts/export_to_tflite.py --mode density --weights path/to/classcan_density_style_aug_ft_lowLR_epoch8.weights.h5 --output models/classcan_density_style_aug_ep8.tflite --quant float32
-\
+```
 **Checkpoint locations (Colab Drive):**
 - /content/drive/MyDrive/models/classcan_density_v4_round4_ft_epoch8.weights.h5
 - /content/drive/MyDrive/models/classcan_density_style_aug_ft_lowLR_epoch8.weights.h5
@@ -90,7 +90,7 @@ def ensemble_count(frame_bgr, interp_ep8, interp_style, w_ep8=0.6, w_st=0.4):
     dm_s = np.squeeze(interp_style.get_tensor(interp_style.get_output_details()[0]['index'])).astype(np.float32)
 
     return max(0, round(float(w_ep8 * dm8.sum() + w_st * dm_s.sum())))
-\
+```
 **Output tensor interface (both models):** density_map -> [1, 104, 104, 1] float32
 
 **Pi 3B runtime:** ~702 ms/frame per model (ai_edge_litert, XNNPACK, float32). Ensemble = ~1.4 s per scan position (within budget for periodic-snapshot architecture).

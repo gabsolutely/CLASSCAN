@@ -3,7 +3,7 @@
 
 A ceiling-mounted smart camera turret that automatically detects and counts people in a classroom in real time, displaying the live headcount on an LCD display and a wireless laptop dashboard — no manual attendance checking, no facial recognition, just occupancy (and optionally, seat-zone presence).
 
-### __WORK IN PROGRESS, ACTIVELY CHANGING__
+### Prototype Complete — Trials 1–3 Evaluated (Dec 2026)
 
 **Status:** **Trials 1–3 field builds completed (Dec 15, 2026); Trial 3 achieved ~4.5/5 observer rating (up from ~3.8/5 in Trial 2).** Full vision pipeline (Raspberry Pi 3B + OV4689 camera + `classcan_v5_final.tflite` density model + dashboard server + threaded inference worker) confirmed operational on hardware (`MAE=1.47, Pearson r=0.86, within ±2=72%` on holdout clips). Phase 2 hardware integration completed with wall 5V power, organized enclosure harness, dedicated LCD2004 housing, automated dashboard servo control (`ZONE_CHECK`/`SWEEP` + hidden `/admin` operator console), camera-triggered illumination, and upright orientation correction (`CAMERA_FLIP = True`). See [`TRIALS.md`](TRIALS.md) and [`docs/recommendations.md`](docs/recommendations.md).
 
